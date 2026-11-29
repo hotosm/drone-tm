@@ -297,3 +297,52 @@ async def test_standalone_flightplan_download_cleans_up_when_response_fails(
 
     assert response.status_code == 400
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.asyncio
+async def test_generate_kmz_passes_drone_type(client, monkeypatch):
+    captured = {}
+
+    def fake_create_wpml(_placemarks, outfile, drone_type):
+        captured["drone_type"] = drone_type
+        with open(outfile, "wb") as output_file:
+            output_file.write(b"dummy-kmz")
+        return outfile
+
+    monkeypatch.setattr(waypoint_routes, "create_wpml", fake_create_wpml)
+
+    placemarks = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [85.3, 27.7, 100]},
+                "properties": {
+                    "altitude": 100,
+                    "gimbal_angle": "-90",
+                    "heading": 0,
+                    "index": 0,
+                    "speed": 10,
+                    "take_photo": True,
+                },
+            }
+        ],
+    }
+
+    response = await client.post(
+        f"/api/waypoint/{uuid.uuid4()}/generate-kmz/?drone_type=DJI_MAVIC_3T",
+        json=placemarks,
+    )
+
+    assert response.status_code == 200
+    assert captured["drone_type"] == waypoint_routes.DroneType.DJI_MAVIC_3T
+
+
+@pytest.mark.asyncio
+async def test_generate_kmz_rejects_drones_without_dji_flightplans(client):
+    response = await client.post(
+        f"/api/waypoint/{uuid.uuid4()}/generate-kmz/?drone_type=POTENSIC_ATOM_2",
+        json={"type": "FeatureCollection", "features": []},
+    )
+
+    assert response.status_code == 400
