@@ -1,5 +1,5 @@
 import type { OutputFormat } from "../core/qfield";
-import type { FlightModeKey } from "../core/types";
+import type { DroneTypeKey, FlightModeKey } from "../core/types";
 import { BEST_LIGHT_END_HOUR, BEST_LIGHT_START_HOUR, WIND_LIMIT_KMH } from "../core/weather";
 
 export type Severity = "stop" | "advise";
@@ -8,7 +8,11 @@ export type StageKey = "depart" | "site" | "next";
 /** Limits an entry to one drone family, for settings that differ between apps. */
 export interface DroneSpecific {
   only?: OutputFormat;
+  /** Limits an entry to some drone models. */
+  drones?: DroneTypeKey[];
 }
+
+const THERMAL_DRONES: DroneTypeKey[] = ["DJI_MAVIC_3T", "DJI_MAVIC_3TA"];
 
 export interface ChecklistItem extends DroneSpecific {
   id: string;
@@ -91,6 +95,15 @@ export const STAGES: ChecklistStage[] = [
             label: `Weather forecast checked (best time to fly: ${BEST_LIGHT_START_HOUR}:00-${BEST_LIGHT_END_HOUR}:00)`,
             severity: "advise",
             why: "When the sun is high, there are fewer shadows in the photos.",
+          },
+          {
+            id: "thermal-session",
+            label: "Flight is inside its session window: pre-dawn, solar noon or post-sunset",
+            severity: "advise",
+            why:
+              "Surface temperatures change fast around sunrise and sunset. Avoid the hour " +
+              "right after sunset, and fly each time of day as its own project.",
+            drones: THERMAL_DRONES,
           },
           { id: "takeoff-spots", label: "Takeoff locations chosen", severity: "stop" },
           { id: "firmware", label: "Drone firmware and apps updated", severity: "stop" },
@@ -186,6 +199,20 @@ export const STAGES: ChecklistStage[] = [
           { id: "aspect", label: "Photo aspect ratio is 4:3", severity: "stop" },
           { id: "resolution", label: "Photo resolution is 12 MP", severity: "stop", only: "dji" },
           {
+            id: "thermal-gain",
+            label: "Thermal camera is in High Gain mode",
+            severity: "advise",
+            why: "High Gain measures temperature more precisely.",
+            drones: THERMAL_DRONES,
+          },
+          {
+            id: "thermal-rjpeg",
+            label: "Thermal photos are saved as R-JPEG",
+            severity: "stop",
+            why: "Only R-JPEG photos hold the temperature of each pixel.",
+            drones: THERMAL_DRONES,
+          },
+          {
             id: "avoidance",
             label: "Obstacle avoidance is set to Bypass",
             severity: "stop",
@@ -254,6 +281,13 @@ export const STAGES: ChecklistStage[] = [
               "moves the whole flight up or down by the difference.",
           },
           { id: "level", label: "Drone is on flat ground", severity: "stop" },
+          {
+            id: "thermal-ffc",
+            label: "Thermal camera calibrated (manual FFC) just before takeoff",
+            severity: "advise",
+            why: "Flat field calibration (FFC) removes the drift that builds up while the camera warms up.",
+            drones: THERMAL_DRONES,
+          },
           { id: "facing", label: "Drone is facing away from you", severity: "stop" },
           { id: "observer", label: "Observer is ready", severity: "stop" },
         ],

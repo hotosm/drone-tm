@@ -100,7 +100,10 @@ export function stageByKey(key: StageKey): ChecklistStage {
 
 export function visibleItems<T extends DroneSpecific>(items: T[], droneType: DroneTypeKey): T[] {
   const format = outputFormatFor(droneType);
-  return items.filter((item) => !item.only || item.only === format);
+  return items.filter(
+    (item) =>
+      (!item.only || item.only === format) && (!item.drones || item.drones.includes(droneType)),
+  );
 }
 
 export function inFlightSteps(droneType: DroneTypeKey, flightMode: FlightModeKey): ReferenceLine[] {
