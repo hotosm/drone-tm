@@ -6,6 +6,7 @@ import math
 from drone_flightplan.drone_type import (
     DRONE_PARAMS,
     DRONE_SPECS,
+    PILOT_2_DRONES,
     DroneType,
     drone_type_arg,
 )
@@ -179,7 +180,12 @@ def calculate_parameters(
     side_spacing = side_photo_width - side_overlap_distance
     ground_speed = forward_spacing / image_interval
 
-    ground_speed = min(ground_speed, drone_specs["MAX_GROUND_SPEED"])
+    max_ground_speed = drone_specs["MAX_GROUND_SPEED"]
+    if drone_type in PILOT_2_DRONES:
+        # Shoots by distance, so the photo timer doesn't limit speed
+        ground_speed = max_ground_speed
+    else:
+        ground_speed = min(ground_speed, max_ground_speed)
 
     adjusted_max_battery_life = calculate_adjusted_max_battery_life(
         drone_type, ground_speed

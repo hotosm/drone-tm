@@ -25,19 +25,32 @@ import logging
 import os
 import xml.etree.ElementTree as ET
 import zipfile
+from itertools import pairwise
+from math import asin, cos, radians, sin, sqrt
 from xml.etree.ElementTree import Element
 
 import geojson
 from geojson import FeatureCollection
 
-from drone_flightplan.enums import RCLostOptions
+from drone_flightplan.drone_type import DRONE_PARAMS, DroneType
+from drone_flightplan.enums import DjiApp, FlightMode, RCLostOptions
 from drone_flightplan.output.output_paths import resolve_output_path
 
 # Instantiate logger
 log = logging.getLogger(__name__)
 
+# Drone, drone sub, payload and payload sub enum values. DJI Fly uses the
+# same for every drone.
+DJI_FLY_ENUM_VALUES = (68, 0, None, None)
+EARTH_RADIUS_M = 6371008.8
+# As in DJI Pilot 2's own exports
+MAX_TURN_DAMPING_M = 10
+START_HOVER_SECONDS = 1
 
-def take_photo_action(action_group_element: Element, index: str):
+
+def take_photo_action(
+    action_group_element: Element, index: str, lens_index: str | None = None
+):
     """Add a takePhoto action to an actionGroup."""
     action = ET.SubElement(action_group_element, "wpml:action")
     action_id = ET.SubElement(action, "wpml:actionId")
@@ -49,6 +62,15 @@ def take_photo_action(action_group_element: Element, index: str):
         action_actuator_func_param, "wpml:payloadPositionIndex"
     )
     payload_position_index.text = "0"
+    if lens_index is not None:
+        payload_lens_index = ET.SubElement(
+            action_actuator_func_param, "wpml:payloadLensIndex"
+        )
+        payload_lens_index.text = lens_index
+        use_global_lens_index = ET.SubElement(
+            action_actuator_func_param, "wpml:useGlobalPayloadLensIndex"
+        )
+        use_global_lens_index.text = "0"
 
 
 def set_gimbal_pitch_and_roll(function_params: Element, gimbal_angle: str):
@@ -191,6 +213,101 @@ def create_action_group(
     return action_group
 
 
+def continuous_shooting_action(
+    action_group_element: Element, index: str, start: bool, lens_index: str
+):
+    """Add a start or stop continuous shooting action."""
+    action = ET.SubElement(action_group_element, "wpml:action")
+    action_id = ET.SubElement(action, "wpml:actionId")
+    action_id.text = index
+    action_actuator_func = ET.SubElement(action, "wpml:actionActuatorFunc")
+    action_actuator_func.text = (
+        "startContinuousShooting" if start else "stopContinuousShooting"
+    )
+    action_actuator_func_param = ET.SubElement(action, "wpml:actionActuatorFuncParam")
+    payload_position_index = ET.SubElement(
+        action_actuator_func_param, "wpml:payloadPositionIndex"
+    )
+    payload_position_index.text = "0"
+    if start:
+        use_global_lens_index = ET.SubElement(
+            action_actuator_func_param, "wpml:useGlobalPayloadLensIndex"
+        )
+        use_global_lens_index.text = "0"
+    payload_lens_index = ET.SubElement(
+        action_actuator_func_param, "wpml:payloadLensIndex"
+    )
+    payload_lens_index.text = lens_index
+
+
+def create_continuous_shooting_groups(
+    placemark_el: Element,
+    index: int,
+    final_index: int,
+    photo_spacing: float,
+    gimbal_angle: str,
+    lens_index: str,
+):
+    """Shoot every photo_spacing metres along the whole route, turns included."""
+    if index == 0:
+        group = create_action_group(
+            placemark_el,
+            group_id="2",
+            start_index="0",
+            end_index=str(final_index),
+            mode="sequence",
+            trigger_type="multipleDistance",
+            trigger_param=str(photo_spacing),
+        )
+        gimbal_rotate_action(group, "0", gimbal_angle, index="0")
+        continuous_shooting_action(group, "1", True, lens_index)
+    if index == final_index:
+        group = create_action_group(
+            placemark_el,
+            group_id="4",
+            start_index=str(final_index),
+            end_index=str(final_index),
+            mode="sequence",
+            trigger_type="reachPoint",
+        )
+        continuous_shooting_action(group, "0", False, lens_index)
+
+
+def create_start_action_group(folder: Element, gimbal_angle: str):
+    """Point the camera before the route starts, then let it settle."""
+    group = ET.SubElement(folder, "wpml:startActionGroup")
+    gimbal_rotate_action(group, "0", gimbal_angle, index="0")
+    action = ET.SubElement(group, "wpml:action")
+    action_id = ET.SubElement(action, "wpml:actionId")
+    action_id.text = "1"
+    action_actuator_func = ET.SubElement(action, "wpml:actionActuatorFunc")
+    action_actuator_func.text = "hover"
+    action_actuator_func_param = ET.SubElement(action, "wpml:actionActuatorFuncParam")
+    hover_time = ET.SubElement(action_actuator_func_param, "wpml:hoverTime")
+    hover_time.text = str(START_HOVER_SECONDS)
+
+
+def ground_distance(a: list[float], b: list[float]) -> float:
+    """Great-circle distance in metres between two [lon, lat, ...] positions."""
+    lon1, lat1, lon2, lat2 = map(radians, (a[0], a[1], b[0], b[1]))
+    lat_term = sin((lat2 - lat1) / 2) ** 2
+    lon_term = cos(lat1) * cos(lat2) * sin((lon2 - lon1) / 2) ** 2
+    return 2 * EARTH_RADIUS_M * asin(sqrt(lat_term + lon_term))
+
+
+def turn_damping_distances(placemarks) -> list[float]:
+    """A third of the shorter neighbouring leg, up to MAX_TURN_DAMPING_M.
+
+    The first and last waypoints get 0, so the drone stops there.
+    """
+    coordinates = [placemark["geometry"]["coordinates"] for placemark in placemarks]
+    legs = [0, *(ground_distance(a, b) for a, b in pairwise(coordinates)), 0]
+    return [
+        round(min(before / 3, after / 3, MAX_TURN_DAMPING_M), 2)
+        for before, after in pairwise(legs)
+    ]
+
+
 def create_photo_interval_group(
     parent: Element,
     group_id: str,
@@ -221,7 +338,13 @@ def create_photo_interval_group(
     return group
 
 
-def create_placemark(placemark, final_index: int):
+def create_placemark(
+    placemark,
+    final_index: int,
+    lens_index: str | None,
+    photo_spacing: float | None,
+    turn_damping: float,
+):
     """Build Placemark element with gimbal/photo actions depending on waypoint properties."""
     try:
         index = placemark["properties"]["index"]
@@ -280,17 +403,21 @@ def create_placemark(placemark, final_index: int):
     # )
     # wpml_waypoint_heading_path_mode.text = "followBadArc"
 
-    # Ensure the drone turns in straight lines for flight, not curves
+    # With no damping distance the drone stops at the waypoint
     wpml_waypoint_turn_param = ET.SubElement(placemark_el, "wpml:waypointTurnParam")
     wpml_waypoint_turn_mode = ET.SubElement(
         wpml_waypoint_turn_param, "wpml:waypointTurnMode"
     )
-    wpml_waypoint_turn_mode.text = "toPointAndStopWithDiscontinuityCurvature"
+    wpml_waypoint_turn_mode.text = (
+        "coordinateTurn"
+        if turn_damping > 0
+        else "toPointAndStopWithDiscontinuityCurvature"
+    )
 
     wpml_waypoint_turn_damping_dist = ET.SubElement(
         wpml_waypoint_turn_param, "wpml:waypointTurnDampingDist"
     )
-    wpml_waypoint_turn_damping_dist.text = "0"
+    wpml_waypoint_turn_damping_dist.text = str(turn_damping)
 
     use_straight_line = ET.SubElement(placemark_el, "wpml:useStraightLine")
     use_straight_line.text = "1"
@@ -305,14 +432,13 @@ def create_placemark(placemark, final_index: int):
         trigger_type="reachPoint",
     )
 
-    if take_photo:
+    if take_photo and photo_spacing is None:
         # Waypoint mode: one photo per waypoint; waypointSpeed controls timing.
-        take_photo_action(action_group1, "1")
+        take_photo_action(action_group1, "1", lens_index)
     else:
-        # Waylines mode: photos are triggered by the operator's manual timer on the
-        # controller (set to 2 s). The waypointSpeed value is still set from the
-        # overlap-derived ground speed so the drone maintains the correct forward
-        # overlap during flight - it is NOT fixed at a default.
+        # Waylines mode: Pilot 2 drones shoot by distance. Other drones use the
+        # operator's manual 2 s timer, so waypointSpeed comes from the
+        # overlap-derived ground speed.
         # The in-WPML interval timer (issue #612) is commented out below as it does
         # not work reliably; for now operators must start/stop the timer manually.
         gimbal_rotate_action(action_group1, "1", str(gimbal_angle))
@@ -341,6 +467,11 @@ def create_placemark(placemark, final_index: int):
         #     )
         #     take_photo_action(action_group1, "1")
 
+    if photo_spacing is not None:
+        create_continuous_shooting_groups(
+            placemark_el, index, final_index, photo_spacing, gimbal_angle, lens_index
+        )
+
     # Final action group = smoothly rotate the gimbal toward the target angle
     gimbal_rotate_action(
         placemark_el, group_id="3", gimbal_angle=str(gimbal_angle), smooth=True
@@ -349,7 +480,14 @@ def create_placemark(placemark, final_index: int):
     return placemark_el
 
 
-def create_mission_config(global_height):
+def create_mission_config(global_height, drone_type: DroneType):
+    params = DRONE_PARAMS[drone_type]
+    enum_values = (
+        DJI_FLY_ENUM_VALUES
+        if params["DJI_APP"] == DjiApp.FLY
+        else params["DJI_ENUM_VALUES"]
+    )
+    drone_enum, drone_sub_enum, payload_enum, payload_sub_enum = enum_values
     mission_config = ET.Element("wpml:missionConfig")
 
     fly_to_wayline_mode = ET.SubElement(mission_config, "wpml:flyToWaylineMode")
@@ -382,14 +520,26 @@ def create_mission_config(global_height):
 
     drone_info = ET.SubElement(mission_config, "wpml:droneInfo")
     drone_enum_value = ET.SubElement(drone_info, "wpml:droneEnumValue")
-    drone_enum_value.text = "68"
+    drone_enum_value.text = str(drone_enum)
     drone_sub_enum_value = ET.SubElement(drone_info, "wpml:droneSubEnumValue")
-    drone_sub_enum_value.text = "0"
+    drone_sub_enum_value.text = str(drone_sub_enum)
+
+    if payload_enum is not None:
+        payload_info = ET.SubElement(mission_config, "wpml:payloadInfo")
+        payload_enum_value = ET.SubElement(payload_info, "wpml:payloadEnumValue")
+        payload_enum_value.text = str(payload_enum)
+        if payload_sub_enum is not None:
+            payload_sub_enum_value = ET.SubElement(
+                payload_info, "wpml:payloadSubEnumValue"
+            )
+            payload_sub_enum_value.text = str(payload_sub_enum)
+        payload_position = ET.SubElement(payload_info, "wpml:payloadPositionIndex")
+        payload_position.text = "0"
 
     return mission_config
 
 
-def create_folder(placemarks):
+def create_folder(placemarks, drone_type: DroneType, flight_mode: FlightMode):
     folder = ET.Element("Folder")
 
     template_id = ET.SubElement(folder, "wpml:templateId")
@@ -414,12 +564,26 @@ def create_folder(placemarks):
     single_straight_line = ET.SubElement(folder, "wpml:globalUseStraightLine")
     single_straight_line.text = "1"
 
+    # Only Pilot 2 drones have a photo_spacing
+    photo_spacing = None
+    if flight_mode == FlightMode.WAYLINES and placemarks:
+        photo_spacing = placemarks[0]["properties"].get("photo_spacing")
+
     auto_flight_speed = ET.SubElement(folder, "wpml:autoFlightSpeed")
     auto_flight_speed.text = "2.5"
+    turn_dampings = [0] * len(placemarks)
+    if photo_spacing is not None:
+        first_properties = placemarks[0]["properties"]
+        auto_flight_speed.text = str(first_properties["speed"])
+        create_start_action_group(folder, first_properties["gimbal_angle"])
+        turn_dampings = turn_damping_distances(placemarks)
 
     final_placemark_index = len(placemarks) - 1
-    for placemark in placemarks:
-        placemark = create_placemark(placemark, final_placemark_index)
+    lens_index = DRONE_PARAMS[drone_type].get("DJI_LENS_INDEX")
+    for placemark, turn_damping in zip(placemarks, turn_dampings, strict=True):
+        placemark = create_placemark(
+            placemark, final_placemark_index, lens_index, photo_spacing, turn_damping
+        )
         folder.append(placemark)
 
     return folder
@@ -437,9 +601,15 @@ def create_kml(mission_config, folder):
     return kml
 
 
-def create_xml(placemarks, global_height, output_file_path: str | None = None):
-    mission_config = create_mission_config(global_height)
-    folder = create_folder(placemarks)
+def create_xml(
+    placemarks,
+    global_height,
+    output_file_path: str | None = None,
+    drone_type: DroneType = DroneType.DJI_MINI_4_PRO,
+    flight_mode: FlightMode = FlightMode.WAYLINES,
+):
+    mission_config = create_mission_config(global_height, drone_type)
+    folder = create_folder(placemarks, drone_type, flight_mode)
     kml = create_kml(mission_config, folder)
     wpml = ET.tostring(kml, encoding="UTF-8", xml_declaration=True)
 
@@ -457,6 +627,8 @@ def create_xml(placemarks, global_height, output_file_path: str | None = None):
 def create_wpml(
     placemark_geojson: str | FeatureCollection | dict,
     output_file_path: str | None = None,
+    drone_type: DroneType = DroneType.DJI_MINI_4_PRO,
+    flight_mode: FlightMode = FlightMode.WAYLINES,
 ):
     """Arguments:
         placemark_geojson: The placemark coordinates to be included in the flightplan mission
@@ -464,6 +636,9 @@ def create_wpml(
             An existing directory is also accepted, in which case output.kmz
             is written inside it. Defaults to a temporary file, which the
             caller is responsible for removing.
+        drone_type: Sets the drone identifiers DJI apps check on import.
+        flight_mode: In waylines mode, placemarks with a photo_spacing are
+            shot continuously by distance, as DJI Pilot 2 does.
     Returns:
         Path to the generated .kmz file.
     """
@@ -475,7 +650,9 @@ def create_wpml(
 
     placemarks = placemark_geojson["features"]
 
-    output_file = create_xml(placemarks, global_height, output_file_path)
+    output_file = create_xml(
+        placemarks, global_height, output_file_path, drone_type, flight_mode
+    )
 
     return output_file
 
