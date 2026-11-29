@@ -145,7 +145,7 @@ const ProcessingStatusDialog = () => {
   const { mutateAsync: processTask } = useMutation({
     mutationFn: ({ taskId, odmUrl }: { taskId: string; odmUrl?: string }) =>
       postProcessImagery(projectId, taskId, odmUrl),
-    onSuccess: (res) => res.data.warnings.forEach((warning: string) => toast.warn(warning)),
+    onSuccess: (res) => res.data.warnings?.forEach((warning: string) => toast.warn(warning)),
   });
 
   const { mutate: startAllImageProcessing, isPending: isProcessingAll } = useMutation({
