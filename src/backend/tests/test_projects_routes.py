@@ -1447,6 +1447,31 @@ async def test_process_all_imagery_rejects_project_over_image_limit(
 
 
 @pytest.mark.asyncio
+async def test_process_all_imagery_rejects_thermal_project(
+    client, app, db, create_test_project
+):
+    project_id = create_test_project
+    async with db.cursor() as cur:
+        await cur.execute(
+            "UPDATE projects SET final_output = ARRAY['THERMAL_ORTHOPHOTO']::finaloutput[] "
+            "WHERE id = %s",
+            (project_id,),
+        )
+    await db.commit()
+
+    class FakeRedis:
+        async def enqueue_job(self, *args, **kwargs):
+            pytest.fail("Thermal project must not be enqueued")
+
+    app.dependency_overrides[get_redis_pool] = lambda: FakeRedis()
+
+    response = await client.post(f"/api/projects/process_all_imagery/{project_id}/")
+
+    assert response.status_code == 422
+    assert "task by task" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
 async def test_process_all_imagery_allows_project_at_image_limit(
     client, app, db, auth_user, create_test_project, monkeypatch
 ):

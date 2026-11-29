@@ -19,9 +19,12 @@ from app.db.enums import (
     ImageStatus,
     OAMUploadStatus,
     State,
+    is_thermal,
 )
+from app.images import thermal_conditions
 from app.images.image_classification import ImageClassifier, QualityThresholds
 from app.images.image_processing import (
+    ProcessingMode,
     ScaleOdmSubmitError,
     fetch_scaleodm_task_info,
     submit_scaleodm_task,
@@ -545,7 +548,11 @@ async def process_drone_images(
 
             async with conn.cursor(row_factory=dict_row) as cur:
                 await cur.execute(
-                    "SELECT gsd_cm_px FROM projects WHERE id = %(project_id)s",
+                    """
+                    SELECT gsd_cm_px, final_output::text[] AS final_output,
+                        altitude_from_ground
+                    FROM projects WHERE id = %(project_id)s
+                    """,
                     {"project_id": project_id},
                 )
                 proj_row = await cur.fetchone()
@@ -580,6 +587,10 @@ async def process_drone_images(
             options.extend(AERIAL_SFM_OPTIONS)
             options.extend(gps_grid_odm_options())
             options.extend(await boundary_odm_option(conn, project_id, task_id))
+            processing_mode, thermal_options = await processing_mode_and_options(
+                conn, proj_row, project_id, task_id
+            )
+            options.extend(thermal_options)
             image_count = await count_assigned_images(conn, task_id=task_id)
             log.info(f"Task {task_id}: {image_count} images to process")
 
@@ -594,7 +605,7 @@ async def process_drone_images(
                 write_s3_path=write_s3_path,
                 name=f"DTM-Task-{task_id}",
                 options=options,
-                processing_mode="standard",
+                processing_mode=processing_mode,
                 s3_scan_depth=0,
                 use_default_excludes=True,
                 exclude_paths=["*/thumbs/*"],
@@ -752,6 +763,37 @@ def gps_grid_odm_options() -> list[dict[str, Any]]:
         # camera-specific readout time when known and a 30 ms fallback otherwise.
         {"name": "rolling-shutter", "value": True},
     ]
+
+
+async def processing_mode_and_options(
+    conn,
+    project_row: dict[str, Any] | None,
+    project_id: uuid.UUID,
+    task_id: uuid.UUID,
+) -> tuple[ProcessingMode, list[dict[str, Any]]]:
+    """Thermal projects need ScaleODM's thermal mode and their flight conditions."""
+    if not project_row or not is_thermal(project_row["final_output"]):
+        return "standard", []
+    options, warnings = await thermal_conditions.thermal_odm_options(
+        conn, project_id, project_row["altitude_from_ground"], task_id
+    )
+    for warning in warnings:
+        log.warning(f"Project {project_id} task {task_id}: {warning}")
+    return "thermal", options
+
+
+async def thermal_processing_warnings(
+    db: Connection,
+    project: project_schemas.DbProject,
+    task_id: uuid.UUID,
+) -> list[str]:
+    """Warnings to show the user when queueing a job."""
+    if not is_thermal(project.final_output):
+        return []
+    _, warnings = await thermal_conditions.thermal_odm_options(
+        db, project.id, project.altitude_from_ground, task_id
+    )
+    return warnings
 
 
 async def count_assigned_images(

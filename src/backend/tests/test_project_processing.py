@@ -302,6 +302,7 @@ async def test_process_drone_images_applies_grid_safe_odm_options(monkeypatch):
     conn = _FakeConn(
         cursor_fetchone={
             "gsd_cm_px": 5,
+            "final_output": [],
             "count": 900,
             "geom": _POLYGON,
         }
@@ -597,6 +598,65 @@ async def test_process_all_drone_images_applies_grid_safe_odm_options(monkeypatc
     assert names["rolling-shutter"] is True
     assert json.loads(names["boundary"])["type"] == "FeatureCollection"
     assert not (set(names) & RETIRED_ODM_FLAGS)
+
+
+@pytest.mark.asyncio
+async def test_process_drone_images_submits_thermal_projects_in_thermal_mode(
+    monkeypatch,
+):
+    project_id = uuid.uuid4()
+    task_id = uuid.uuid4()
+    conn = _FakeConn(
+        cursor_fetchone={
+            "final_output": ["THERMAL_ORTHOPHOTO"],
+            "gsd_cm_px": 9,
+            "altitude_from_ground": 100.0,
+            "count": 300,
+            "geom": _POLYGON,
+        }
+    )
+    ctx = {"job_id": "job-1", "db_pool": _FakePool(conn)}
+    submit_calls = []
+
+    async def fake_update_task_state_system(*args, **kwargs):
+        return {"project_id": project_id, "task_id": task_id}
+
+    async def fake_submit(**kwargs):
+        submit_calls.append(kwargs)
+        return "fake-odm-uuid"
+
+    async def fake_prune(*args, **kwargs):
+        return {"failed_count": 0}
+
+    async def fake_thermal_odm_options(*args):
+        return [{"name": "thermal-ambient", "value": 25.0}], []
+
+    monkeypatch.setattr(project_logic, "submit_scaleodm_task", fake_submit)
+    monkeypatch.setattr(
+        project_logic, "update_task_field", fake_update_task_state_system
+    )
+    monkeypatch.setattr(
+        project_logic.ImageClassifier, "prune_deassigned_task_images", fake_prune
+    )
+    monkeypatch.setattr(
+        project_logic.thermal_conditions,
+        "thermal_odm_options",
+        fake_thermal_odm_options,
+    )
+    from app.tasks import task_logic
+
+    monkeypatch.setattr(
+        task_logic, "update_task_state_system", fake_update_task_state_system
+    )
+
+    await project_logic.process_drone_images(ctx, project_id, task_id, "user-123")
+
+    submitted = submit_calls[0]
+    names = {opt["name"]: opt["value"] for opt in submitted["options"]}
+    assert submitted["processing_mode"] == "thermal"
+    assert names["thermal-ambient"] == 25.0
+    # ScaleODM rejects radiometric calibration in thermal mode.
+    assert "radiometric-calibration" not in names
 
 
 @pytest.mark.asyncio

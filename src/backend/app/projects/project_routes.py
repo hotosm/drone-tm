@@ -15,6 +15,7 @@ from app.db.enums import (
     OAMUploadStatus,
     ProjectCompletionStatus,
     RegulatorApprovalStatus,
+    is_thermal,
 )
 from app.dem.glo30 import enqueue_glo30_dem_download, snap_bbox
 from app.images.image_classification import ImageClassifier
@@ -699,6 +700,7 @@ async def process_imagery(
             ),
         )
 
+    warnings = await project_logic.thermal_processing_warnings(db, project, task_id)
     user_id = user_data.id
     job = await redis_pool.enqueue_job(
         "process_drone_images",
@@ -709,7 +711,7 @@ async def process_imagery(
         _queue_name="default_queue",
     )
 
-    return {"message": "Processing started", "job_id": job.job_id}
+    return {"message": "Processing started", "job_id": job.job_id, "warnings": warnings}
 
 
 @router.post("/retry_transfer/{project_id}/{task_id}/", tags=["Image Processing"])
@@ -774,6 +776,14 @@ async def process_all_imagery(
     (via POST /gcp/save/), it will be automatically included.
     """
     user_id = user_data.id
+
+    # Each thermal task is its own map; flights from different drones and times
+    # are not merged into one project-wide orthophoto.
+    if is_thermal(project.final_output):
+        raise HTTPException(
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            detail="Thermal projects are processed task by task. Process individual tasks instead.",
+        )
 
     if project.image_processing_status == "PROCESSING":
         raise HTTPException(
