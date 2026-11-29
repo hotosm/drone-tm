@@ -325,7 +325,7 @@ function downloadInfill(): void {
     const now = new Date().toISOString();
     const meta = { id: "", name: `${taskName(task.id)} infill`, createdAt: now, updatedAt: now };
     const droneType = selected<DroneTypeKey>("infill-drone");
-    const [mission] = buildOutputs(plan, { droneType }, meta);
+    const [mission] = buildOutputs(plan, { droneType, flightMode: "waypoints" }, meta);
     download(mission);
   } catch (error) {
     if (!(error instanceof InfillError)) throw error;

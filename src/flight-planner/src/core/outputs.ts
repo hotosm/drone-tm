@@ -40,7 +40,7 @@ export interface MissionRoute extends Pick<PlanResult, "waypoints" | "flightpath
 
 export function buildOutputs(
   result: MissionRoute,
-  params: Pick<PlanParams, "droneType">,
+  params: Pick<PlanParams, "droneType" | "flightMode">,
   meta: PlanMeta,
 ): OutputFile[] {
   const base = baseName(meta);
@@ -58,7 +58,7 @@ export function buildOutputs(
   } else {
     const first = result.waypoints.features[0]?.geometry.coordinates;
     const globalHeight = first && first.length > 2 ? (first[2] as number) : 100;
-    const wpml = createWpml(result.waypoints, globalHeight);
+    const wpml = createWpml(result.waypoints, globalHeight, params.droneType, params.flightMode);
     files.push({
       name: `${base}.kmz`,
       data: createKmz(wpml),

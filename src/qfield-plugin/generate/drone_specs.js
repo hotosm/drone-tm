@@ -5,9 +5,13 @@ var DroneType = {
     DJI_MINI_4_PRO: "DJI_MINI_4_PRO",
     DJI_AIR_3: "DJI_AIR_3",
     DJI_MINI_5_PRO: "DJI_MINI_5_PRO",
+    DJI_MAVIC_3T: "DJI_MAVIC_3T",
+    DJI_MAVIC_3TA: "DJI_MAVIC_3TA",
     POTENSIC_ATOM_1: "POTENSIC_ATOM_1",
     POTENSIC_ATOM_2: "POTENSIC_ATOM_2"
 };
+
+var PILOT_2_DRONES = [DroneType.DJI_MAVIC_3T, DroneType.DJI_MAVIC_3TA];
 
 // Flight mode constants
 var FlightMode = {
@@ -46,6 +50,21 @@ var DRONE_SPECS = {
         equiv_focal_length_mm: 24,
         image_width_px: 4032
     },
+    // Thermal camera
+    DJI_MAVIC_3T: {
+        max_battery_life_minutes: { quoted_value: 45, tested_value: 28 },
+        sensor_height_mm: 6.144,
+        sensor_width_mm: 7.68,
+        equiv_focal_length_mm: 40,
+        image_width_px: 640
+    },
+    DJI_MAVIC_3TA: {
+        max_battery_life_minutes: { quoted_value: 45, tested_value: 28 },
+        sensor_height_mm: 4.096,
+        sensor_width_mm: 5.12,
+        equiv_focal_length_mm: 60,
+        image_width_px: 640
+    },
     POTENSIC_ATOM_1: {
         max_battery_life_minutes: { quoted_value: 32, tested_value: 18 },
         sensor_height_mm: 4.80,
@@ -83,6 +102,18 @@ var DRONE_PARAMS = {
         GSD_TO_AGL_CONST: 27.95,
         OUTPUT_FORMAT: "DJI_WPML"
     },
+    DJI_MAVIC_3T: {
+        VERTICAL_FOV: 0.65,
+        HORIZONTAL_FOV: 0.80,
+        GSD_TO_AGL_CONST: 7.58,
+        OUTPUT_FORMAT: "DJI_WPML"
+    },
+    DJI_MAVIC_3TA: {
+        VERTICAL_FOV: 0.44,
+        HORIZONTAL_FOV: 0.55,
+        GSD_TO_AGL_CONST: 11.36,
+        OUTPUT_FORMAT: "DJI_WPML"
+    },
     POTENSIC_ATOM_1: {
         VERTICAL_FOV: 0.93,
         HORIZONTAL_FOV: 1.17,
@@ -102,6 +133,8 @@ var DRONE_DISPLAY_NAMES = {
     DJI_MINI_4_PRO: "DJI Mini 4 Pro",
     DJI_AIR_3: "DJI Air 3",
     DJI_MINI_5_PRO: "DJI Mini 5 Pro",
+    DJI_MAVIC_3T: "DJI Mavic 3T",
+    DJI_MAVIC_3TA: "DJI Mavic 3T Advanced",
     POTENSIC_ATOM_1: "Potensic Atom 1",
     POTENSIC_ATOM_2: "Potensic Atom 2"
 };

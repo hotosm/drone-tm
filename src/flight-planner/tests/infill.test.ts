@@ -142,7 +142,11 @@ describe("buildInfillPlan", () => {
       createdAt: now,
       updatedAt: now,
     };
-    const files = buildOutputs(plan, { droneType: "DJI_MINI_4_PRO" }, meta);
+    const files = buildOutputs(
+      plan,
+      { droneType: "DJI_MINI_4_PRO", flightMode: "waypoints" },
+      meta,
+    );
     const wpml = files.find((f) => f.name.endsWith(".wpml"))!;
     expect(wpml.data).toContain("takePhoto");
   });

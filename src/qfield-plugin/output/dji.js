@@ -5,9 +5,20 @@
 // Port of output/dji.py
 // ============================================================================
 
+// Drone, drone sub, payload and payload sub enum values. DJI Fly uses the
+// same for every drone. The M3T values are unverified.
+var DJI_FLY_ENUM_VALUES = [68, 0, null, null];
+var DJI_ENUM_VALUES = { DJI_MAVIC_3T: [77, 1, 67, null], DJI_MAVIC_3TA: [77, 0, 129, 2] };
+// DJI spells "visible" as "visable"
+var DJI_PAYLOAD_LENS_INDEX = { DJI_MAVIC_3T: "wide,ir", DJI_MAVIC_3TA: "visable,ir" };
+var EARTH_RADIUS_M = 6371008.8;
+// As in DJI Pilot 2's own exports
+var MAX_TURN_DAMPING_M = 10;
+var START_HOVER_SECONDS = 1;
+
 // Build WPML XML string for DJI flight controller
 // Uses string concatenation since QML JS has no XML DOM API
-function createWpml(placemarks, globalHeight) {
+function createWpml(placemarks, globalHeight, droneType, flightMode) {
     if (globalHeight === undefined) globalHeight = 100;
 
     var xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
@@ -15,7 +26,7 @@ function createWpml(placemarks, globalHeight) {
     xml += '  <Document>\n';
 
     // Mission config
-    xml += missionConfig(globalHeight);
+    xml += missionConfig(globalHeight, DJI_ENUM_VALUES[droneType] || DJI_FLY_ENUM_VALUES);
 
     // Folder with waypoints
     xml += '    <Folder>\n';
@@ -26,13 +37,30 @@ function createWpml(placemarks, globalHeight) {
     xml += '      <wpml:duration>0</wpml:duration>\n';
     xml += '      <wpml:globalWaypointTurnMode>toPointAndStopWithDiscontinuityCurvature</wpml:globalWaypointTurnMode>\n';
     xml += '      <wpml:globalUseStraightLine>1</wpml:globalUseStraightLine>\n';
-    xml += '      <wpml:autoFlightSpeed>2.5</wpml:autoFlightSpeed>\n';
 
     var features = placemarks.features;
+    // Only Pilot 2 drones have a photo_spacing
+    var photoSpacing = null;
+    if (flightMode === "waylines" && features.length > 0 &&
+        features[0].properties.photo_spacing !== undefined) {
+        photoSpacing = features[0].properties.photo_spacing;
+    }
+
+    var turnDampings = null;
+    if (photoSpacing === null) {
+        xml += '      <wpml:autoFlightSpeed>2.5</wpml:autoFlightSpeed>\n';
+    } else {
+        xml += '      <wpml:autoFlightSpeed>' + features[0].properties.speed + '</wpml:autoFlightSpeed>\n';
+        xml += startActionGroup(features[0].properties.gimbal_angle);
+        turnDampings = turnDampingDistances(features);
+    }
+
     var finalIndex = features.length - 1;
+    var lensIndex = DJI_PAYLOAD_LENS_INDEX[droneType] || null;
 
     for (var i = 0; i < features.length; i++) {
-        xml += placemark(features[i], finalIndex);
+        var turnDamping = turnDampings === null ? 0 : turnDampings[i];
+        xml += placemark(features[i], finalIndex, lensIndex, photoSpacing, turnDamping);
     }
 
     xml += '    </Folder>\n';
@@ -42,7 +70,7 @@ function createWpml(placemarks, globalHeight) {
     return xml;
 }
 
-function missionConfig(globalHeight) {
+function missionConfig(globalHeight, enumValues) {
     var xml = '    <wpml:missionConfig>\n';
     xml += '      <wpml:flyToWaylineMode>safely</wpml:flyToWaylineMode>\n';
     xml += '      <wpml:finishAction>goHome</wpml:finishAction>\n';
@@ -50,14 +78,23 @@ function missionConfig(globalHeight) {
     xml += '      <wpml:globalTransitionalSpeed>2.5</wpml:globalTransitionalSpeed>\n';
     xml += '      <wpml:globalRTHHeight>' + globalHeight + '</wpml:globalRTHHeight>\n';
     xml += '      <wpml:droneInfo>\n';
-    xml += '        <wpml:droneEnumValue>68</wpml:droneEnumValue>\n';
-    xml += '        <wpml:droneSubEnumValue>0</wpml:droneSubEnumValue>\n';
+    xml += '        <wpml:droneEnumValue>' + enumValues[0] + '</wpml:droneEnumValue>\n';
+    xml += '        <wpml:droneSubEnumValue>' + enumValues[1] + '</wpml:droneSubEnumValue>\n';
     xml += '      </wpml:droneInfo>\n';
+    if (enumValues[2] !== null) {
+        xml += '      <wpml:payloadInfo>\n';
+        xml += '        <wpml:payloadEnumValue>' + enumValues[2] + '</wpml:payloadEnumValue>\n';
+        if (enumValues[3] !== null) {
+            xml += '        <wpml:payloadSubEnumValue>' + enumValues[3] + '</wpml:payloadSubEnumValue>\n';
+        }
+        xml += '        <wpml:payloadPositionIndex>0</wpml:payloadPositionIndex>\n';
+        xml += '      </wpml:payloadInfo>\n';
+    }
     xml += '    </wpml:missionConfig>\n';
     return xml;
 }
 
-function placemark(feature, finalIndex) {
+function placemark(feature, finalIndex, lensIndex, photoSpacing, turnDamping) {
     var props = feature.properties;
     var coords = feature.geometry.coordinates;
     var index = props.index;
@@ -85,10 +122,11 @@ function placemark(feature, finalIndex) {
     xml += '          <wpml:waypointHeadingAngleEnable>1</wpml:waypointHeadingAngleEnable>\n';
     xml += '        </wpml:waypointHeadingParam>\n';
 
-    // Turn mode (straight lines)
+    // With no damping distance the drone stops at the waypoint
+    var turnMode = turnDamping > 0 ? 'coordinateTurn' : 'toPointAndStopWithDiscontinuityCurvature';
     xml += '        <wpml:waypointTurnParam>\n';
-    xml += '          <wpml:waypointTurnMode>toPointAndStopWithDiscontinuityCurvature</wpml:waypointTurnMode>\n';
-    xml += '          <wpml:waypointTurnDampingDist>0</wpml:waypointTurnDampingDist>\n';
+    xml += '          <wpml:waypointTurnMode>' + turnMode + '</wpml:waypointTurnMode>\n';
+    xml += '          <wpml:waypointTurnDampingDist>' + turnDamping + '</wpml:waypointTurnDampingDist>\n';
     xml += '        </wpml:waypointTurnParam>\n';
     xml += '        <wpml:useStraightLine>1</wpml:useStraightLine>\n';
 
@@ -102,13 +140,18 @@ function placemark(feature, finalIndex) {
     xml += '            <wpml:actionTriggerType>reachPoint</wpml:actionTriggerType>\n';
     xml += '          </wpml:actionTrigger>\n';
 
-    if (takePhoto) {
-        xml += takePhotoAction("1");
+    // Pilot 2 drones shoot by distance, others use the manual photo timer
+    if (takePhoto && photoSpacing === null) {
+        xml += takePhotoAction("1", lensIndex);
     } else {
         xml += gimbalRotateAction("1", gimbal);
     }
 
     xml += '        </wpml:actionGroup>\n';
+
+    if (photoSpacing !== null) {
+        xml += continuousShootingGroups(index, finalIndex, photoSpacing, gimbal, lensIndex);
+    }
 
     // Action group 3: smooth gimbal rotation
     xml += smoothGimbalGroup(index, gimbal);
@@ -117,15 +160,107 @@ function placemark(feature, finalIndex) {
     return xml;
 }
 
-function takePhotoAction(actionId) {
+function takePhotoAction(actionId, lensIndex) {
     var xml = '          <wpml:action>\n';
     xml += '            <wpml:actionId>' + actionId + '</wpml:actionId>\n';
     xml += '            <wpml:actionActuatorFunc>takePhoto</wpml:actionActuatorFunc>\n';
     xml += '            <wpml:actionActuatorFuncParam>\n';
     xml += '              <wpml:payloadPositionIndex>0</wpml:payloadPositionIndex>\n';
+    if (lensIndex !== null) {
+        xml += '              <wpml:payloadLensIndex>' + lensIndex + '</wpml:payloadLensIndex>\n';
+        xml += '              <wpml:useGlobalPayloadLensIndex>0</wpml:useGlobalPayloadLensIndex>\n';
+    }
     xml += '            </wpml:actionActuatorFuncParam>\n';
     xml += '          </wpml:action>\n';
     return xml;
+}
+
+// Shoot every photoSpacing metres along the whole route, turns included
+function continuousShootingGroups(index, finalIndex, photoSpacing, gimbalAngle, lensIndex) {
+    var xml = '';
+    if (index === 0) {
+        xml += '        <wpml:actionGroup>\n';
+        xml += '          <wpml:actionGroupId>2</wpml:actionGroupId>\n';
+        xml += '          <wpml:actionGroupStartIndex>0</wpml:actionGroupStartIndex>\n';
+        xml += '          <wpml:actionGroupEndIndex>' + finalIndex + '</wpml:actionGroupEndIndex>\n';
+        xml += '          <wpml:actionGroupMode>sequence</wpml:actionGroupMode>\n';
+        xml += '          <wpml:actionTrigger>\n';
+        xml += '            <wpml:actionTriggerType>multipleDistance</wpml:actionTriggerType>\n';
+        xml += '            <wpml:actionTriggerParam>' + photoSpacing + '</wpml:actionTriggerParam>\n';
+        xml += '          </wpml:actionTrigger>\n';
+        xml += gimbalRotateAction("0", gimbalAngle);
+        xml += continuousShootingAction("1", true, lensIndex);
+        xml += '        </wpml:actionGroup>\n';
+    }
+    if (index === finalIndex) {
+        xml += '        <wpml:actionGroup>\n';
+        xml += '          <wpml:actionGroupId>4</wpml:actionGroupId>\n';
+        xml += '          <wpml:actionGroupStartIndex>' + finalIndex + '</wpml:actionGroupStartIndex>\n';
+        xml += '          <wpml:actionGroupEndIndex>' + finalIndex + '</wpml:actionGroupEndIndex>\n';
+        xml += '          <wpml:actionGroupMode>sequence</wpml:actionGroupMode>\n';
+        xml += '          <wpml:actionTrigger>\n';
+        xml += '            <wpml:actionTriggerType>reachPoint</wpml:actionTriggerType>\n';
+        xml += '          </wpml:actionTrigger>\n';
+        xml += continuousShootingAction("0", false, lensIndex);
+        xml += '        </wpml:actionGroup>\n';
+    }
+    return xml;
+}
+
+function continuousShootingAction(actionId, start, lensIndex) {
+    var xml = '          <wpml:action>\n';
+    xml += '            <wpml:actionId>' + actionId + '</wpml:actionId>\n';
+    xml += '            <wpml:actionActuatorFunc>' +
+        (start ? 'startContinuousShooting' : 'stopContinuousShooting') + '</wpml:actionActuatorFunc>\n';
+    xml += '            <wpml:actionActuatorFuncParam>\n';
+    xml += '              <wpml:payloadPositionIndex>0</wpml:payloadPositionIndex>\n';
+    if (start) {
+        xml += '              <wpml:useGlobalPayloadLensIndex>0</wpml:useGlobalPayloadLensIndex>\n';
+    }
+    xml += '              <wpml:payloadLensIndex>' + lensIndex + '</wpml:payloadLensIndex>\n';
+    xml += '            </wpml:actionActuatorFuncParam>\n';
+    xml += '          </wpml:action>\n';
+    return xml;
+}
+
+// Point the camera before the route starts, then let it settle
+function startActionGroup(gimbalAngle) {
+    var xml = '      <wpml:startActionGroup>\n';
+    xml += gimbalRotateAction("0", gimbalAngle);
+    xml += '          <wpml:action>\n';
+    xml += '            <wpml:actionId>1</wpml:actionId>\n';
+    xml += '            <wpml:actionActuatorFunc>hover</wpml:actionActuatorFunc>\n';
+    xml += '            <wpml:actionActuatorFuncParam>\n';
+    xml += '              <wpml:hoverTime>' + START_HOVER_SECONDS + '</wpml:hoverTime>\n';
+    xml += '            </wpml:actionActuatorFuncParam>\n';
+    xml += '          </wpml:action>\n';
+    xml += '      </wpml:startActionGroup>\n';
+    return xml;
+}
+
+// Great-circle distance in metres
+function groundDistance(a, b) {
+    var rad = Math.PI / 180;
+    var latTerm = Math.pow(Math.sin((b[1] - a[1]) * rad / 2), 2);
+    var lonTerm = Math.cos(a[1] * rad) * Math.cos(b[1] * rad) *
+        Math.pow(Math.sin((b[0] - a[0]) * rad / 2), 2);
+    return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(latTerm + lonTerm));
+}
+
+// A third of the shorter neighbouring leg, up to MAX_TURN_DAMPING_M. The
+// first and last waypoints get 0, so the drone stops there.
+function turnDampingDistances(features) {
+    var legs = [0];
+    for (var i = 1; i < features.length; i++) {
+        legs.push(groundDistance(features[i - 1].geometry.coordinates, features[i].geometry.coordinates));
+    }
+    legs.push(0);
+    var dampings = [];
+    for (var j = 0; j < features.length; j++) {
+        var damping = Math.min(legs[j] / 3, legs[j + 1] / 3, MAX_TURN_DAMPING_M);
+        dampings.push(Math.round(damping * 100) / 100);
+    }
+    return dampings;
 }
 
 function gimbalRotateAction(actionId, gimbalAngle) {

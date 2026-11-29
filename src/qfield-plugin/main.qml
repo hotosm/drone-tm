@@ -495,18 +495,18 @@ Item {
       var djiDir = qgisProject.homePath + '/flightplans_dji'
       platformUtilities.createDir(qgisProject.homePath, 'flightplans_dji')
       log("Saving DJI files to " + djiDir)
-      _outputDji(placemarks, filename, djiDir, geojsonPath, geojsonOk, taskId)
+      _outputDji(placemarks, filename, djiDir, geojsonPath, geojsonOk, taskId, droneType, config.flightMode)
     }
   }
 
-  function _outputDji(placemarks, filename, outputDir, geojsonPath, geojsonOk, taskId) {
+  function _outputDji(placemarks, filename, outputDir, geojsonPath, geojsonOk, taskId, droneType, flightMode) {
     var globalHeight = 100
     if (placemarks.features.length > 0) {
       var firstCoords = placemarks.features[0].geometry.coordinates
       if (firstCoords.length > 2) globalHeight = firstCoords[2]
     }
 
-    var wpmlXml = DjiOutput.createWpml(placemarks, globalHeight)
+    var wpmlXml = DjiOutput.createWpml(placemarks, globalHeight, droneType, flightMode)
     var wpmlPath = outputDir + '/' + filename + '.wpml'
     var kmzPath  = outputDir + '/' + filename + '.kmz'
 
