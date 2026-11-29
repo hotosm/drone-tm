@@ -180,6 +180,18 @@ export async function readParamsFile(file: File): Promise<PlanParams> {
   return parseParams(parsed);
 }
 
+export const THERMAL_DRONES: DroneTypeKey[] = ["DJI_MAVIC_3T", "DJI_MAVIC_3TA"];
+
+/** DroneTM names a drone only for thermal projects; keep the pilot's thermal drone if they fly one. */
+export function droneForProject(
+  projectDrone: DroneTypeKey,
+  pilotDrone: DroneTypeKey,
+): DroneTypeKey {
+  const projectIsThermal = THERMAL_DRONES.includes(projectDrone);
+  if (projectIsThermal && !THERMAL_DRONES.includes(pilotDrone)) return projectDrone;
+  return pilotDrone;
+}
+
 export async function fetchParams(url: string): Promise<PlanParams> {
   const response = await dtmFetch(url);
   if (!response.ok) {

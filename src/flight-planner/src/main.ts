@@ -26,7 +26,7 @@ import { step4 } from "./steps/step4-generate";
 import { busyNote, escapeHtml } from "./steps/ui";
 import { fetchAoi, formatArea, validateRing } from "./core/aoi";
 import { DEFAULT_PARAMS } from "./core/flightplan";
-import { fetchParams, parseParams } from "./core/params";
+import { droneForProject, fetchParams, parseParams } from "./core/params";
 import { fetchTasks, seedTaskPlans, tasksBbox } from "./core/seed";
 import { mainSiteUrl, projectUrl } from "./core/http";
 import {
@@ -1144,8 +1144,9 @@ async function runUrlHandoff(): Promise<void> {
   let paramsFailed = false;
   if (paramsFetch) {
     try {
-      // DroneTM does not know which drone the pilot flies, so keep theirs.
-      state.params = { ...(await paramsFetch), droneType: state.params.droneType };
+      const fetched = await paramsFetch;
+      const droneType = droneForProject(fetched.droneType, state.params.droneType);
+      state.params = { ...fetched, droneType };
       map.setTakeoff(state.params.takeoffPoint);
       map.showNoFlyZones(state.params.noFlyZones);
       if (state.aoi) {
