@@ -104,6 +104,45 @@ export const deleteBatch = async (
   return response.data;
 };
 
+export interface FlightConditionsSuggestion {
+  // 0 while the batch's images are still being ingested.
+  image_count: number;
+  captured_at: string | null;
+  air_temp_c: number | null;
+  humidity_pct: number | null;
+}
+
+export interface ThermalFlightConditions {
+  captured_at: string | null;
+  air_temp_c: number;
+  humidity_pct: number | null;
+  // null means the same as the air temperature.
+  reflected_temp_c: number | null;
+  source: "open_meteo" | "user";
+}
+
+export const getFlightConditionsSuggestion = async (
+  projectId: string,
+  batchId: string,
+): Promise<FlightConditionsSuggestion> => {
+  const response = await authenticated(api).get(
+    `/projects/${projectId}/batch/${batchId}/flight-conditions/suggestion/`,
+  );
+  return response.data;
+};
+
+export const saveFlightConditions = async (
+  projectId: string,
+  batchId: string,
+  conditions: ThermalFlightConditions,
+): Promise<ThermalFlightConditions> => {
+  const response = await authenticated(api).put(
+    `/projects/${projectId}/batch/${batchId}/flight-conditions/`,
+    conditions,
+  );
+  return response.data;
+};
+
 /**
  * Ingest existing S3 uploads - enqueues a background job to scan user-uploads/
  * and process any files not yet tracked in the database.

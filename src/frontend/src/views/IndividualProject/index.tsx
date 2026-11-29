@@ -28,7 +28,7 @@ import {
 import { setProjectState } from "@Store/actions/project";
 import { useTypedDispatch, useTypedSelector } from "@Store/hooks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { buildDownloadUrl, buildFlightPlannerSeedUrl } from "@Utils/index";
+import { buildDownloadUrl, buildFlightPlannerSeedUrl, isThermalOutput } from "@Utils/index";
 import { convertGeojsonToFile } from "@Utils/convertLayerUtils";
 import prepareFormData from "@Utils/prepareFormData";
 import hasErrorBoundary from "@Utils/hasErrorBoundary";
@@ -800,6 +800,7 @@ const IndividualProject = () => {
         isOpen={isUploadDialogOpen}
         onClose={() => setIsUploadDialogOpen(false)}
         projectId={projectData?.id || (id as string)}
+        isThermal={isThermalOutput(projectData?.final_output)}
       />
 
       <ClassifyImageryDialog
