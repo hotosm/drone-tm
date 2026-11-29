@@ -44,6 +44,15 @@ humidity at the site if possible, as the thermal conversion uses them too.
   neighbouring communities in Freetown).
 - Divide each site into three equal sections and plan one route per drone.
 
+!!! warning "Avoid flat sites"
+
+    Stitching thermal photos on their own needs height differences in the
+    site, such as buildings, trees or slopes. Over flat, open ground (fields,
+    beaches, car parks) processing can fail completely. Bigger sites are more
+    likely to include enough, so try to fly the largest area you can.
+    If a site is flat, extend it to take in nearby buildings or trees. We
+    don't yet have a fix for fully flat sites.
+
 ## When to fly
 
 | Flight  | Time (Freetown)                      | Why                                                                 |
