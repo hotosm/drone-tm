@@ -79,6 +79,16 @@ def test_thermal_options_omit_unknown_humidity_and_distance():
     }
 
 
+def test_flight_height_follows_the_planner():
+    """GSD projects store no altitude, so derive it as the planner does."""
+    gsd_height = 9 * thermal_conditions.THERMAL_GSD_TO_AGL
+
+    assert thermal_conditions.flight_height_m(9, None) == gsd_height
+    assert thermal_conditions.flight_height_m(9, 50.0) == gsd_height
+    assert thermal_conditions.flight_height_m(None, 50.0) == 50.0
+    assert thermal_conditions.flight_height_m(None, None) is None
+
+
 def test_thermal_options_warn_but_still_submit_when_air_temps_differ():
     options, warnings = thermal_conditions.build_thermal_odm_options(
         [_batch(22.0), _batch(31.0)], distance_m=80.0
@@ -242,6 +252,7 @@ async def test_thermal_projects_use_thermal_mode_and_options(monkeypatch):
     )
     project_row = {
         "final_output": [FinalOutput.THERMAL_ORTHOPHOTO.value],
+        "gsd_cm_px": None,
         "altitude_from_ground": 100.0,
     }
 

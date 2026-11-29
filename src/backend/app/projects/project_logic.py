@@ -774,8 +774,11 @@ async def processing_mode_and_options(
     """Thermal projects need ScaleODM's thermal mode and their flight conditions."""
     if not project_row or not is_thermal(project_row["final_output"]):
         return "standard", []
+    distance_m = thermal_conditions.flight_height_m(
+        project_row["gsd_cm_px"], project_row["altitude_from_ground"]
+    )
     options, warnings = await thermal_conditions.thermal_odm_options(
-        conn, project_id, project_row["altitude_from_ground"], task_id
+        conn, project_id, distance_m, task_id
     )
     for warning in warnings:
         log.warning(f"Project {project_id} task {task_id}: {warning}")

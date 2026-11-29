@@ -17,6 +17,7 @@ from app.images.image_schemas import (
     ThermalFlightConditionsOut,
 )
 from app.images.solar_position import derive_utc_datetime_from_exif
+from drone_flightplan.drone_type import DRONE_PARAMS, DroneType
 from loguru import logger as log
 from psycopg import Connection
 from psycopg.rows import class_row, dict_row
@@ -28,6 +29,8 @@ OPEN_METEO_FORECAST_LOOKBACK = timedelta(days=90)
 OPEN_METEO_TIMEOUT_SEC = 10
 EXIF_DATETIME_FORMAT = "%Y:%m:%d %H:%M:%S"
 DEFAULT_EMISSIVITY = 0.95
+# Thermal projects are planned for the Mavic 3T Advanced.
+THERMAL_GSD_TO_AGL = DRONE_PARAMS[DroneType.DJI_MAVIC_3TA]["GSD_TO_AGL_CONST"]
 # A wider spread suggests the batches were flown at different times of day.
 AIR_TEMP_SPREAD_WARN_C = 4.0
 NO_CONDITIONS_WARNING = (
@@ -178,6 +181,13 @@ async def save_flight_conditions(
             },
         )
         return await cur.fetchone()
+
+
+def flight_height_m(gsd_cm_px: float | None, altitude_m: float | None) -> float | None:
+    """The flight height the planner uses: from the GSD if set, else the altitude."""
+    if gsd_cm_px is not None:
+        return gsd_cm_px * THERMAL_GSD_TO_AGL
+    return altitude_m
 
 
 async def thermal_odm_options(
