@@ -340,6 +340,34 @@ class DbProjectImage(Base):
     )
 
 
+class DbThermalFlightConditions(Base):
+    """Air conditions during one thermal upload batch."""
+
+    __tablename__ = "thermal_flight_conditions"
+
+    batch_id = cast(str, Column(UUID(as_uuid=True), primary_key=True))
+    project_id = cast(
+        str,
+        Column(
+            UUID(as_uuid=True),
+            ForeignKey("projects.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+    )
+    captured_at = cast(datetime, Column(DateTime(timezone=True), nullable=True))
+    air_temp_c = cast(float, Column(Float, nullable=False))
+    humidity_pct = cast(float, Column(Float, nullable=True))
+    # NULL means the reflected temperature equals the air temperature.
+    reflected_temp_c = cast(float, Column(Float, nullable=True))
+    source = cast(str, Column(String, nullable=False))
+    created_at = cast(
+        datetime,
+        Column(DateTime(timezone=True), server_default=text("now()"), nullable=False),
+    )
+
+    __table_args__ = (Index("idx_thermal_flight_conditions_project_id", "project_id"),)
+
+
 class TaskEvent(Base):
     __tablename__ = "task_events"
 
