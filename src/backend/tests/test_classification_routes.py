@@ -1366,3 +1366,17 @@ async def test_task_imagery_summary(client, db, auth_user, create_test_project):
     assert body[0]["total_images"] == 2
     assert body[0]["assigned_images"] == 1
     assert body[0]["rejected_images"] == 1
+
+
+@pytest.mark.asyncio
+async def test_flight_conditions_return_404_for_non_thermal_projects(
+    client, create_test_project
+):
+    project_id = create_test_project
+    batch_url = f"/api/projects/{project_id}/batch/{uuid.uuid4()}/flight-conditions/"
+
+    suggestion = await client.get(f"{batch_url}suggestion/")
+    saved = await client.put(batch_url, json={"air_temp_c": 25.0, "source": "user"})
+
+    assert suggestion.status_code == 404
+    assert saved.status_code == 404

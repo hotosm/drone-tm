@@ -10,10 +10,16 @@ from app.arq.tasks import (
     validate_s3_access,
 )
 from app.db import database
-from app.db.enums import HTTPStatus, State
+from app.db.enums import HTTPStatus, State, is_thermal
+from app.images import thermal_conditions
 from app.images.flight_gap_identification import identify_flight_gaps
 from app.images.image_classification import ImageClassifier
 from app.images.image_logic import get_project_upload_fingerprints
+from app.images.image_schemas import (
+    FlightConditionsSuggestion,
+    ThermalFlightConditionsIn,
+    ThermalFlightConditionsOut,
+)
 from app.projects import project_deps, project_schemas
 from app.users.permissions import IsProjectCreator, IsSuperUser, check_permissions
 from app.users.user_deps import login_required
@@ -474,6 +480,55 @@ async def delete_batch(
             status_code=HTTPStatus.BAD_REQUEST,
             detail=f"Failed to delete batch: {e}",
         )
+
+
+async def get_thermal_project(
+    project: Annotated[
+        project_schemas.DbProject, Depends(project_deps.get_project_by_id)
+    ],
+) -> project_schemas.DbProject:
+    """Flight conditions only apply to thermal projects."""
+    if not is_thermal(project.final_output):
+        raise HTTPException(
+            status_code=HTTPStatus.NOT_FOUND,
+            detail="Flight conditions are only used by thermal projects.",
+        )
+    return project
+
+
+@router.get(
+    "/{project_id}/batch/{batch_id}/flight-conditions/suggestion/",
+    tags=["Image Upload"],
+)
+async def suggest_batch_flight_conditions(
+    project: Annotated[project_schemas.DbProject, Depends(get_thermal_project)],
+    batch_id: UUID,
+    db: Annotated[Connection, Depends(database.get_db)],
+    user: Annotated[AuthUser, Depends(login_required)],
+) -> FlightConditionsSuggestion:
+    """Suggest a thermal batch's air conditions from Open-Meteo, empty if unavailable."""
+    return await thermal_conditions.suggest_flight_conditions(db, project.id, batch_id)
+
+
+@router.put("/{project_id}/batch/{batch_id}/flight-conditions/", tags=["Image Upload"])
+async def save_batch_flight_conditions(
+    project: Annotated[project_schemas.DbProject, Depends(get_thermal_project)],
+    batch_id: UUID,
+    conditions: ThermalFlightConditionsIn,
+    db: Annotated[Connection, Depends(database.get_db)],
+    user: Annotated[AuthUser, Depends(login_required)],
+) -> ThermalFlightConditionsOut:
+    """Save the flight conditions the user confirmed for a thermal batch."""
+    saved = await thermal_conditions.save_flight_conditions(
+        db, project.id, batch_id, conditions
+    )
+    if saved is None:
+        raise HTTPException(
+            status_code=HTTPStatus.NOT_FOUND,
+            detail="This upload batch has no photos in this project yet.",
+        )
+    await db.commit()
+    return saved
 
 
 @router.delete("/{project_id}/images/{image_id}/", tags=["Image Classification"])
