@@ -103,6 +103,17 @@ export const STAGES: ChecklistStage[] = [
           },
           { id: "batteries", label: "All batteries charged, including spares", severity: "stop" },
           { id: "sd-card", label: "SD card tested", severity: "stop" },
+          {
+            id: "documents",
+            label: "Permission letters and ID packed",
+            severity: "stop",
+            why: "Police or community leaders may ask to see them.",
+          },
+          {
+            id: "safety-kit",
+            label: "First aid kit, water and emergency contacts packed",
+            severity: "stop",
+          },
         ],
       },
     ],
