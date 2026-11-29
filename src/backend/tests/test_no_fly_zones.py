@@ -303,6 +303,30 @@ async def test_flightplanner_params_include_task_takeoff(
 
 
 @pytest.mark.asyncio
+async def test_flightplanner_params_pick_thermal_drone_for_thermal_projects(
+    client, db, auth_user, project_info
+):
+    rgb = project_schemas.ProjectIn.model_validate(project_info.model_dump())
+    thermal = project_schemas.ProjectIn.model_validate(
+        {
+            **project_info.model_dump(),
+            "name": f"{rgb.name}_THERMAL",
+            "final_output": ["THERMAL_ORTHOPHOTO"],
+        }
+    )
+    rgb_id = await project_schemas.DbProject.create(db, rgb, auth_user.id)
+    thermal_id = await project_schemas.DbProject.create(db, thermal, auth_user.id)
+
+    rgb_params = await client.get(f"/api/projects/{rgb_id}/flightplanner-params")
+    thermal_params = await client.get(
+        f"/api/projects/{thermal_id}/flightplanner-params"
+    )
+
+    assert "droneType" not in rgb_params.json()
+    assert thermal_params.json()["droneType"] == "DJI_MAVIC_3TA"
+
+
+@pytest.mark.asyncio
 async def test_task_flightplan_conflict_returns_409(db, auth_user, project_info):
     """A task whose flight can't avoid a zone gets no flight plan at all."""
     project = project_schemas.ProjectIn.model_validate(

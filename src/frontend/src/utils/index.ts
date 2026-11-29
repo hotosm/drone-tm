@@ -30,44 +30,52 @@ export const m2ToKm2 = (m2: number) => {
   return `${m2} m²`;
 };
 
-const GsdToAltConst = 29.7;
-export const gsdToAltitude = (gsd: number): number => {
+// Mirrors GSD_TO_AGL_CONST and the FOVs (radians) in the backend drone_type.py.
+// Thermal uses the Mavic 3T Advanced, the default thermal drone.
+export const RGB_CAMERA = { gsdToAltitude: 29.7, verticalFov: 0.71, horizontalFov: 1.26 };
+export const THERMAL_CAMERA = { gsdToAltitude: 11.36, verticalFov: 0.44, horizontalFov: 0.55 };
+type Camera = typeof RGB_CAMERA;
+
+// Thermal is an exclusive output, so it alone marks a thermal project.
+export const isThermalOutput = (finalOutput?: string[]) =>
+  !!finalOutput?.includes("THERMAL_ORTHOPHOTO");
+
+export const getCamera = (finalOutput?: string[]): Camera =>
+  isThermalOutput(finalOutput) ? THERMAL_CAMERA : RGB_CAMERA;
+
+export const gsdToAltitude = (gsd: number, camera: Camera = RGB_CAMERA): number => {
   if (!gsd) return 0;
-  return gsd * GsdToAltConst;
+  return gsd * camera.gsdToAltitude;
 };
 
-export const altitudeToGsd = (altitude: number): number => {
+export const altitudeToGsd = (altitude: number, camera: Camera = RGB_CAMERA): number => {
   if (!altitude) return 0;
-  return altitude / GsdToAltConst;
+  return altitude / camera.gsdToAltitude;
 };
 
-// constant values
-const VerticalFOV = 0.71;
-const HorizontalFOV = 1.26;
-
-export const getForwardSpacing = (agl: number, frontOverlap: number) => {
-  const forwardPhotoHeight = agl * VerticalFOV;
+export const getForwardSpacing = (agl: number, frontOverlap: number, camera = RGB_CAMERA) => {
+  const forwardPhotoHeight = agl * camera.verticalFov;
   const frontOverlapDistance = (forwardPhotoHeight * frontOverlap) / 100;
   const forwardSpacing = forwardPhotoHeight - frontOverlapDistance;
   return forwardSpacing.toFixed(2);
 };
 
-export const getSideSpacing = (agl: number, sideOverlap: number) => {
-  const sidePhotoWidth = agl * HorizontalFOV;
+export const getSideSpacing = (agl: number, sideOverlap: number, camera = RGB_CAMERA) => {
+  const sidePhotoWidth = agl * camera.horizontalFov;
   const sideOverlapDistance = (sidePhotoWidth * sideOverlap) / 100;
   const sideSpacing = sidePhotoWidth - sideOverlapDistance;
   return sideSpacing.toFixed(2);
 };
 
-export const getSideOverlap = (agl: number, sideSpacing: number) => {
-  const sidePhotoWidth = agl * HorizontalFOV;
+export const getSideOverlap = (agl: number, sideSpacing: number, camera = RGB_CAMERA) => {
+  const sidePhotoWidth = agl * camera.horizontalFov;
   const sideOverlapDistance = sidePhotoWidth - sideSpacing;
   const sideOverlap = (sideOverlapDistance * 100) / sidePhotoWidth;
   return sideOverlap.toFixed(2);
 };
 
-export const getFrontOverlap = (agl: number, forwardSpacing: number) => {
-  const frontPhotoHeight = agl * VerticalFOV;
+export const getFrontOverlap = (agl: number, forwardSpacing: number, camera = RGB_CAMERA) => {
+  const frontPhotoHeight = agl * camera.verticalFov;
   const frontOverlapDistance = frontPhotoHeight - forwardSpacing;
   const frontOverlap = (frontOverlapDistance * 100) / frontPhotoHeight;
   return frontOverlap.toFixed(2);

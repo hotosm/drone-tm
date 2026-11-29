@@ -51,6 +51,7 @@ from app.utils import (
     send_project_approval_email_to_regulator,
 )
 from arq import ArqRedis
+from drone_flightplan.drone_type import DroneType
 from fastapi import (
     APIRouter,
     BackgroundTasks,
@@ -282,6 +283,8 @@ async def flightplanner_params(
     # Ignore unsupported gimbal angles.
     if gimbal_angle in {"-80", "-90", "-45"}:
         params["gimbalAngle"] = gimbal_angle
+    if is_thermal(project.final_output):
+        params["droneType"] = DroneType.DJI_MAVIC_3TA.value
 
     if task_id:
         takeoff = await task_logic.get_take_off_point_from_db(db, project.id, task_id)

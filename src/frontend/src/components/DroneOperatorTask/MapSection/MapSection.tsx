@@ -18,8 +18,10 @@ import BaseLayerSwitcherUI from "@Components/common/BaseLayerSwitcher";
 import {
   getWaypointModeOptions,
   waypointUpperLimit,
-  droneModelOptions,
-  gimbalAngleOptions,
+  getDroneModelOptions,
+  getActiveDroneModel,
+  getGimbalAngleOptions,
+  getActiveGimbalAngle,
 } from "@Constants/taskDescription";
 import {
   setRotationAngle as setFinalRotationAngle,
@@ -57,7 +59,7 @@ import Icon from "@Components/common/Icon";
 const MapSection = ({ className }: { className?: string }) => {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
-  const { projectId, taskId, taskData, taskIndex } = useTaskParams();
+  const { projectId, taskId, taskData, taskIndex, isThermal } = useTaskParams();
   const [popupData, setPopupData] = useState<Record<string, any>>({});
   const [showFlightPlan, setShowFlightPlan] = useState(true);
   const [showTaskArea, setShowTaskArea] = useState(true);
@@ -74,13 +76,16 @@ const MapSection = ({ className }: { className?: string }) => {
   const centroidRef = useRef<[number, number]>(null);
 
   const waypointMode = useTypedSelector((state) => state.droneOperatorTask.waypointMode);
-  const droneModel = useTypedSelector((state) => state.droneOperatorTask.droneModel);
-  const gimbalAngle = useTypedSelector((state) => state.droneOperatorTask.gimbalAngle);
+  const storedDroneModel = useTypedSelector((state) => state.droneOperatorTask.droneModel);
+  const storedGimbalAngle = useTypedSelector((state) => state.droneOperatorTask.gimbalAngle);
   const newTakeOffPoint = useTypedSelector((state) => state.droneOperatorTask.selectedTakeOffPoint);
   // const taskAssetsInformation = useTypedSelector(
   //   state => state.droneOperatorTask.taskAssetsInformation,
   // );
   const finalRotationAngle = useTypedSelector((state) => state.droneOperatorTask.rotationAngle);
+  const modelOptions = getDroneModelOptions(isThermal);
+  const droneModel = getActiveDroneModel(storedDroneModel, isThermal);
+  const gimbalAngle = getActiveGimbalAngle(storedGimbalAngle, isThermal);
 
   const { map, isMapLoaded }: any = useMapLibreGLMap({
     containerId: "dashboard-map",
@@ -118,9 +123,9 @@ const MapSection = ({ className }: { className?: string }) => {
     projectId as string,
     taskId as string,
     waypointMode as string,
-    droneModel as string,
+    droneModel,
     finalRotationAngle,
-    gimbalAngle as string,
+    gimbalAngle,
     {
       enabled: !!(projectId && taskId) && !isPostFlightState,
       select: ({ data }: any) => {
@@ -177,9 +182,7 @@ const MapSection = ({ className }: { className?: string }) => {
 
   useEffect(() => {
     if (taskWayPointsData?.battery_warning) {
-      const friendlyModelName = droneModelOptions.find(
-        (drone) => drone.value === droneModel,
-      )?.label;
+      const friendlyModelName = modelOptions.find((drone) => drone.value === droneModel)?.label;
 
       toast.warn(
         `The estimated flight time of ${taskWayPointsData.estimated_flight_time_minutes} minutes
@@ -821,7 +824,7 @@ const MapSection = ({ className }: { className?: string }) => {
 
         <div className="flex gap-3 lg:gap-6 naxatw-absolute naxatw-right-3 naxatw-top-3 naxatw-z-10 lg:naxatw-right-64">
           <Select
-            options={droneModelOptions}
+            options={modelOptions}
             labelKey="label"
             valueKey="value"
             selectedOption={droneModel}
@@ -834,7 +837,7 @@ const MapSection = ({ className }: { className?: string }) => {
 
           <SwitchTab
             activeClassName="naxatw-bg-red naxatw-text-white"
-            options={gimbalAngleOptions}
+            options={getGimbalAngleOptions(isThermal)}
             labelKey="label"
             valueKey="value"
             selectedValue={gimbalAngle}
