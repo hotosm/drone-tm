@@ -1380,6 +1380,8 @@ async def test_process_imagery_enqueues_when_transfer_complete(
                 uuid.UUID(task_id),
                 auth_user.id,
                 None,
+                # No flight conditions for RGB projects.
+                None,
             ),
             {"_queue_name": "default_queue"},
         )
