@@ -15,6 +15,8 @@ interface RefCase {
   time: number;
   battery: boolean;
   stride?: number;
+  /** Photo settings shared by every waypoint. */
+  props?: { gimbal_angle: string; photo_spacing: number | null };
   pts: RefPoint[];
 }
 
@@ -25,6 +27,12 @@ const CASES: Record<string, GenerateConfig> = {
   "auto-waylines": { autoRotation: true, rotationAngle: 0, flightMode: "waylines" },
   "rot45-waylines": { autoRotation: false, rotationAngle: 45, flightMode: "waylines" },
   "auto-waypoints": { autoRotation: true, rotationAngle: 0, flightMode: "waypoints" },
+  "pilot2-waylines": {
+    autoRotation: true,
+    rotationAngle: 0,
+    flightMode: "waylines",
+    droneType: "DJI_MAVIC_3TA",
+  },
 };
 
 const BASE: GenerateConfig = {
@@ -48,8 +56,8 @@ for (const [aoiName, refName] of [
     const reference = read(refName) as Record<string, RefCase>;
     const aoi = ring(aoiName);
 
-    for (const [caseName, config] of Object.entries(CASES)) {
-      const ref = reference[caseName];
+    for (const [caseName, ref] of Object.entries(reference)) {
+      const config = CASES[caseName];
       const result = generate(aoi, {
         ...BASE,
         ...config,
@@ -69,6 +77,18 @@ for (const [aoiName, refName] of [
         it("agrees on the battery warning", () => {
           expect(result.batteryWarning).toBe(ref.battery);
         });
+
+        if (ref.props) {
+          const { gimbal_angle, photo_spacing } = ref.props;
+          it("agrees on every waypoint's gimbal angle and photo spacing", () => {
+            const settings = new Set(
+              features.map(
+                (f) => `${f.properties.gimbal_angle} ${f.properties.photo_spacing ?? null}`,
+              ),
+            );
+            expect([...settings]).toEqual([`${gimbal_angle} ${photo_spacing}`]);
+          });
+        }
 
         it("places every waypoint where Python does", () => {
           const stride = ref.stride ?? 1;
@@ -118,6 +138,7 @@ describe("ground speed matches drone_flightplan.calculate_parameters", () => {
     ["POTENSIC_ATOM_1", 60, 6.98],
     ["POTENSIC_ATOM_1", 120, 8.0],
     ["DJI_MINI_4_PRO", 95, 11.5],
+    ["DJI_MAVIC_3TA", 100, 7],
   ];
 
   it.each(SPEED_CASES)("%s at %d m AGL flies at %d m/s", (droneType, agl, speed) => {

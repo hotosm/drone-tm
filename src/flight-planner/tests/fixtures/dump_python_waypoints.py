@@ -6,18 +6,21 @@ from drone_flightplan.enums import FlightMode
 
 doc = json.load(open(sys.argv[1]))
 out = {}
-for name, rot, auto, mode in [
-    ("auto-waylines", None, True, FlightMode.WAYLINES),
-    ("rot45-waylines", 315.0, False, FlightMode.WAYLINES),
-    ("auto-waypoints", None, True, FlightMode.WAYPOINTS),
+for name, rot, auto, mode, drone in [
+    ("auto-waylines", None, True, FlightMode.WAYLINES, DroneType.DJI_MINI_4_PRO),
+    ("rot45-waylines", 315.0, False, FlightMode.WAYLINES, DroneType.DJI_MINI_4_PRO),
+    ("auto-waypoints", None, True, FlightMode.WAYPOINTS, DroneType.DJI_MINI_4_PRO),
+    ("pilot2-waylines", None, True, FlightMode.WAYLINES, DroneType.DJI_MAVIC_3TA),
 ]:
     r = create_waypoint(project_area=doc, agl=None, gsd=3.5, forward_overlap=75,
                         side_overlap=75, rotation_angle=rot, generate_3d=False,
                         take_off_point=None, mode=mode,
-                        drone_type=DroneType.DJI_MINI_4_PRO, auto_rotation=auto)
+                        drone_type=drone, auto_rotation=auto)
     g = json.loads(r["geojson"])
+    first = g["features"][0]["properties"]
     out[name] = {
         "count": len(g["features"]),
+        "props": {key: first.get(key) for key in ("gimbal_angle", "photo_spacing")},
         "time": r["estimated_flight_time_minutes"],
         "battery": r["battery_warning"],
         "pts": [[round(f["geometry"]["coordinates"][0], 7),
