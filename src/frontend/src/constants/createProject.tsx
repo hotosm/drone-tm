@@ -13,6 +13,7 @@ import {
 import orthoPhotoIcon from "@Assets/images/ortho-photo-icon.svg";
 import DTMIcon from "@Assets/images/DTM-Icon.svg";
 import DSMIcon from "@Assets/images/DSM-icon.svg";
+import thermalIcon from "@Assets/images/thermal-icon.svg";
 import { m } from "@/paraglide/messages";
 
 /**
@@ -86,6 +87,12 @@ export const useCaseOptions = () => [
     label: m.create_use_case_dtm_label(),
     description: m.create_use_case_dtm_desc(),
     icon: DTMIcon,
+  },
+  {
+    value: "THERMAL_ORTHOPHOTO",
+    label: m.create_use_case_thermal_label(),
+    description: m.create_use_case_thermal_desc(),
+    icon: thermalIcon,
   },
 ];
 

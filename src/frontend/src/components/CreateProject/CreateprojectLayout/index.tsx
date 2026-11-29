@@ -24,7 +24,14 @@ import {
 import { convertGeojsonToFile } from "@Utils/convertLayerUtils";
 import prepareFormData from "@Utils/prepareFormData";
 import hasErrorBoundary from "@Utils/hasErrorBoundary";
-import { getFrontOverlap, getSideOverlap, gsdToAltitude, m2ToKm2 } from "@Utils/index";
+import {
+  getFrontOverlap,
+  getSideOverlap,
+  gsdToAltitude,
+  isThermalOutput,
+  m2ToKm2,
+  getCamera,
+} from "@Utils/index";
 import { useEffect } from "react";
 import { m } from "@/paraglide/messages";
 
@@ -83,6 +90,11 @@ const defaultWizardState = {
 };
 
 const isBlank = (value: unknown) => value === undefined || value === null || value === "";
+
+// Thermal defaults from the field team's DJI Pilot 2 missions. This overlap
+// aligns low-contrast thermal frames and still fits one battery per flight.
+const THERMAL_OVERLAP_PERCENT = 75;
+const THERMAL_GSD_CM_PX = 9;
 
 const CreateprojectLayout = () => {
   const dispatch = useTypedDispatch();
@@ -205,6 +217,11 @@ const CreateprojectLayout = () => {
         toast.error(m.create_use_case_required());
         return;
       }
+      if (isThermalOutput(useCase)) {
+        if (isBlank(data?.front_overlap)) setValue("front_overlap", THERMAL_OVERLAP_PERCENT);
+        if (isBlank(data?.side_overlap)) setValue("side_overlap", THERMAL_OVERLAP_PERCENT);
+        if (isBlank(data?.gsd_cm_px)) setValue("gsd_cm_px", THERMAL_GSD_CM_PX);
+      }
     }
 
     if (activeStep === 2) {
@@ -270,9 +287,12 @@ const CreateprojectLayout = () => {
       return;
     }
 
+    const camera = getCamera(finalOutput);
     // get altitude
     const agl =
-      measurementType === "gsd" ? gsdToAltitude(data?.gsd_cm_px) : data?.altitude_from_ground;
+      measurementType === "gsd"
+        ? gsdToAltitude(data?.gsd_cm_px, camera)
+        : data?.altitude_from_ground;
 
     const refactoredData = {
       ...data,
@@ -283,10 +303,12 @@ const CreateprojectLayout = () => {
       deadline_at: data?.deadline_at ? data?.deadline_at : null,
       front_overlap:
         imageMergeType === "spacing"
-          ? getFrontOverlap(agl, data?.forward_spacing)
+          ? getFrontOverlap(agl, data?.forward_spacing, camera)
           : data?.front_overlap,
       side_overlap:
-        imageMergeType === "spacing" ? getSideOverlap(agl, data?.side_spacing) : data?.side_overlap,
+        imageMergeType === "spacing"
+          ? getSideOverlap(agl, data?.side_spacing, camera)
+          : data?.side_overlap,
 
       requires_approval_from_regulator: requiresApprovalFromRegulator === "required",
       regulator_emails: regulatorEmails,

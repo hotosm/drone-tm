@@ -3,7 +3,11 @@ import { createSlice } from "@reduxjs/toolkit";
 import type { CaseReducer, PayloadAction } from "@reduxjs/toolkit";
 import persist from "@Store/persist";
 
-export type UseCase = "ORTHOPHOTO_2D" | "DIGITAL_SURFACE_MODEL" | "DIGITAL_TERRAIN_MODEL";
+export type UseCase =
+  | "ORTHOPHOTO_2D"
+  | "DIGITAL_SURFACE_MODEL"
+  | "DIGITAL_TERRAIN_MODEL"
+  | "THERMAL_ORTHOPHOTO";
 
 export interface CreateProjectState {
   projectId: number | null;

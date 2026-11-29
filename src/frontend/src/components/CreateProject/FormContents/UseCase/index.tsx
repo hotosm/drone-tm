@@ -6,12 +6,18 @@ import Icon from "@Components/common/Icon";
 import { m } from "@/paraglide/messages";
 import type { UseCase as UseCaseValue } from "@Store/slices/createproject";
 
+const THERMAL: UseCaseValue = "THERMAL_ORTHOPHOTO";
+
 const UseCase = () => {
   const dispatch = useTypedDispatch();
   const useCase = useTypedSelector((state) => state.createproject.useCase);
 
   const toggleUseCase = (value: UseCaseValue) => {
-    const next = useCase.includes(value) ? useCase.filter((v) => v !== value) : [...useCase, value];
+    // Thermal is exclusive: selecting it clears the other outputs, and vice versa.
+    const compatible = value === THERMAL ? [] : useCase.filter((v) => v !== THERMAL);
+    const next = useCase.includes(value)
+      ? useCase.filter((v) => v !== value)
+      : [...compatible, value];
     dispatch(setCreateProjectState({ useCase: next }));
   };
 
@@ -23,7 +29,7 @@ const UseCase = () => {
           {m.create_use_case_description()}
         </p>
       </div>
-      <div className="naxatw-grid naxatw-w-full naxatw-max-w-5xl naxatw-grid-cols-1 naxatw-gap-6 md:naxatw-grid-cols-3">
+      <div className="naxatw-grid naxatw-w-full naxatw-max-w-5xl naxatw-grid-cols-1 naxatw-gap-6 md:naxatw-grid-cols-4">
         {useCaseOptions().map((option) => {
           const value = option.value as UseCaseValue;
           const isSelected = useCase.includes(value);
@@ -56,6 +62,13 @@ const UseCase = () => {
           );
         })}
       </div>
+      {useCase.includes(THERMAL) && (
+        <div className="naxatw-mt-6 naxatw-max-w-5xl naxatw-rounded-md naxatw-border-l-4 naxatw-border-l-[#F59E0B] naxatw-bg-[#FFFBEB] naxatw-p-4">
+          <p className="naxatw-text-body-md naxatw-text-[#B45309]">
+            {m.create_use_case_thermal_recommendation()}
+          </p>
+        </div>
+      )}
     </div>
   );
 };

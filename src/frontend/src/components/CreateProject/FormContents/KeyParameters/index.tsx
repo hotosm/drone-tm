@@ -24,6 +24,8 @@ import {
   getSideOverlap,
   getSideSpacing,
   gsdToAltitude,
+  isThermalOutput,
+  getCamera,
 } from "@Utils/index";
 import SwitchTab from "@Components/common/SwitchTab";
 import { Controller } from "react-hook-form";
@@ -78,14 +80,19 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
     enabled: !!projectCentroid,
   });
 
+  const isThermal = isThermalOutput(useCase);
+  const camera = getCamera(useCase);
+
   // get altitude
-  const agl = measurementType === "gsd" ? gsdToAltitude(gsdInputValue) : altitudeInputValue;
+  const agl = measurementType === "gsd" ? gsdToAltitude(gsdInputValue, camera) : altitudeInputValue;
 
   // Terrain/elevation outputs need higher overlap for triangulation
   const isTerrainOutput =
     useCase.includes("DIGITAL_SURFACE_MODEL") || useCase.includes("DIGITAL_TERRAIN_MODEL");
-  const frontOverlapRecommendation = isTerrainOutput ? "85%" : "75%";
-  const sideOverlapRecommendation = isTerrainOutput ? "85%" : "65%";
+  // Thermal minimum matches THERMAL_OVERLAP_PERCENT in CreateprojectLayout.
+  const thermalMinOverlap = isThermal ? 75 : 0;
+  const frontOverlapRecommendation = `${Math.max(isTerrainOutput ? 85 : 75, thermalMinOverlap)}%`;
+  const sideOverlapRecommendation = `${Math.max(isTerrainOutput ? 85 : 65, thermalMinOverlap)}%`;
 
   return (
     <div className="naxatw-h-fit">
@@ -129,14 +136,18 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                     {...register("gsd_cm_px", {
                       required: m.create_params_gsd_required(),
                       valueAsNumber: true,
-                      max: { value: 10, message: m.create_params_gsd_too_high() },
+                      // The GSD at the 300 m altitude limit.
+                      max: {
+                        value: Math.floor(altitudeToGsd(300, camera)),
+                        message: m.create_params_gsd_too_high(),
+                      },
                       min: { value: 0.1, message: m.create_params_gsd_too_low() },
                     })}
                   />
                   {gsdInputValue ? (
                     <InfoMessage
                       message={m.create_params_gsd_equivalent_altitude({
-                        altitude: gsdToAltitude(Number(gsdInputValue))
+                        altitude: gsdToAltitude(Number(gsdInputValue), camera)
                           ?.toFixed(2)
                           ?.replace(/\.00$/, ""),
                       })}
@@ -165,7 +176,7 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                   {altitudeInputValue ? (
                     <InfoMessage
                       message={m.create_params_altitude_equivalent_gsd({
-                        gsd: altitudeToGsd(Number(altitudeInputValue))
+                        gsd: altitudeToGsd(Number(altitudeInputValue), camera)
                           ?.toFixed(2)
                           ?.replace(/\.00$/, ""),
                       })}
@@ -180,7 +191,7 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
               {droneAltitude?.country &&
                 droneAltitude?.max_altitude_ft &&
                 (altitudeInputValue > droneAltitude?.max_altitude_m ||
-                  gsdToAltitude(Number(gsdInputValue)) > droneAltitude?.max_altitude_m) && (
+                  gsdToAltitude(Number(gsdInputValue), camera) > droneAltitude?.max_altitude_m) && (
                   <div className={warningCalloutClass}>
                     <p className="naxatw-text-body-md naxatw-text-[#B45309]">
                       {m.create_params_country_max_altitude({
@@ -233,10 +244,11 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                       {frontOverlapInputValue && agl ? (
                         <InfoMessage
                           message={m.create_params_front_overlap_equivalent_spacing({
-                            spacing: getForwardSpacing(agl, frontOverlapInputValue)?.replace(
-                              /\.00$/,
-                              "",
-                            ),
+                            spacing: getForwardSpacing(
+                              agl,
+                              frontOverlapInputValue,
+                              camera,
+                            )?.replace(/\.00$/, ""),
                           })}
                         />
                       ) : null}
@@ -262,7 +274,7 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                       {sideOverlapInputValue && agl ? (
                         <InfoMessage
                           message={m.create_params_side_overlap_equivalent_spacing({
-                            spacing: getSideSpacing(agl, sideOverlapInputValue)?.replace(
+                            spacing: getSideSpacing(agl, sideOverlapInputValue, camera)?.replace(
                               /\.00$/,
                               "",
                             ),
@@ -310,7 +322,7 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                     {forwardSpacingInputValue && agl ? (
                       <InfoMessage
                         message={m.create_params_forward_spacing_equivalent_overlap({
-                          overlap: getFrontOverlap(agl, forwardSpacingInputValue)?.replace(
+                          overlap: getFrontOverlap(agl, forwardSpacingInputValue, camera)?.replace(
                             /\.00$/,
                             "",
                           ),
@@ -336,7 +348,10 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                     {sideSpacingInputValue && agl ? (
                       <InfoMessage
                         message={m.create_params_side_spacing_equivalent_overlap({
-                          overlap: getSideOverlap(agl, sideSpacingInputValue)?.replace(/\.00$/, ""),
+                          overlap: getSideOverlap(agl, sideSpacingInputValue, camera)?.replace(
+                            /\.00$/,
+                            "",
+                          ),
                         })}
                       />
                     ) : null}
