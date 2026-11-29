@@ -122,12 +122,16 @@ DRONE_SPECS = {
 #      AGL/GSD = (focal_length_mm * image_width_px) / (sensor_width_mm * 100)
 #   And we use it like so
 #      AGL = GSD_cm_per_px * GSD_TO_AGL_CONST
+#
+# MAX_GROUND_SPEED (m/s) caps the timer-based speed. 8.0 is field tested.
+# 11.5 stays under 12 m/s, above which the DJI RC2 resets the speed to 2.5 m/s.
 DRONE_PARAMS = {
     DroneType.DJI_MINI_4_PRO: {
         "VERTICAL_FOV": 0.99,
         "HORIZONTAL_FOV": 1.25,
         "GSD_TO_AGL_CONST": 27.95,
         "OUTPUT_FORMAT": "DJI_WMPL",
+        "MAX_GROUND_SPEED": 11.5,
     },
     # NOTE Mini 4 Pro, Mini 3 Pro, and Air 3 all have same CMOS size
     # and focal length, so have the same stats here
@@ -136,6 +140,7 @@ DRONE_PARAMS = {
         "HORIZONTAL_FOV": 1.25,
         "GSD_TO_AGL_CONST": 27.95,
         "OUTPUT_FORMAT": "DJI_WMPL",
+        "MAX_GROUND_SPEED": 11.5,
     },
     # NOTE the params are basically the same despite 1" CMOS, due to
     # increase in both actual_focal_length_mm and sensor_width_mm
@@ -144,18 +149,21 @@ DRONE_PARAMS = {
         "HORIZONTAL_FOV": 1.25,
         "GSD_TO_AGL_CONST": 27.95,
         "OUTPUT_FORMAT": "DJI_WMPL",
+        "MAX_GROUND_SPEED": 11.5,
     },
     DroneType.POTENSIC_ATOM_1: {
         "VERTICAL_FOV": 0.93,
         "HORIZONTAL_FOV": 1.17,
         "GSD_TO_AGL_CONST": 34.61,
         "OUTPUT_FORMAT": "POTENSIC_SQLITE",
+        "MAX_GROUND_SPEED": 8.0,
     },
     DroneType.POTENSIC_ATOM_2: {
         "VERTICAL_FOV": 0.93,
         "HORIZONTAL_FOV": 1.17,
         "GSD_TO_AGL_CONST": 34.61,
         "OUTPUT_FORMAT": "POTENSIC_JSON",
+        "MAX_GROUND_SPEED": 11.5,
     },
     # FIXME these params can vary widely. We need a way for user to input
     # FIXME the current values are simply for testing different output formats
@@ -165,12 +173,14 @@ DRONE_PARAMS = {
         "HORIZONTAL_FOV": 1.25,
         "GSD_TO_AGL_CONST": 27.95,
         "OUTPUT_FORMAT": "QGROUNDCONTROL",
+        "MAX_GROUND_SPEED": 11.5,
     },
     DroneType.LITCHI: {
         "VERTICAL_FOV": 0.99,
         "HORIZONTAL_FOV": 1.25,
         "GSD_TO_AGL_CONST": 27.95,
         "OUTPUT_FORMAT": "LITCHI",
+        "MAX_GROUND_SPEED": 11.5,
     },
 }
 

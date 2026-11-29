@@ -7,7 +7,7 @@ import geojson
 import pytest
 from app.projects import classification_routes
 from app.waypoints.flightplan_output import flightplan_download_response
-from drone_flightplan.drone_type import DroneType
+from drone_flightplan.drone_type import DRONE_PARAMS, DroneType
 from drone_flightplan.output.dji import create_wpml
 from drone_flightplan.output.litchi import create_litchi_csv
 from drone_flightplan.output.output_paths import resolve_output_path
@@ -97,6 +97,10 @@ def test_dji_still_accepts_a_directory_as_output_path(placemarks, tmp_path):
 
     assert outpath == str(tmp_path / "output.kmz")
     assert zipfile.ZipFile(outpath).namelist() == ["wpmz/waylines.wpml"]
+
+
+def test_every_drone_has_a_max_ground_speed():
+    assert all(params["MAX_GROUND_SPEED"] > 0 for params in DRONE_PARAMS.values())
 
 
 def test_resolve_output_path_creates_missing_parent_directories(tmp_path):
