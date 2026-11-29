@@ -29,6 +29,7 @@ from app.images.image_processing import (
     fetch_scaleodm_task_info,
     submit_scaleodm_task,
 )
+from app.images.image_schemas import ThermalFlightConditions
 from app.projects import project_schemas
 from app.s3 import (
     add_obj_to_bucket,
@@ -481,6 +482,7 @@ async def process_drone_images(
     task_id: uuid.UUID,
     user_id: str,
     odm_url: str | None = None,
+    flight_conditions: dict[str, Any] | None = None,
     **_kwargs: Any,
 ) -> dict[str, Any]:
     """Submit a per-task ScaleODM run.
@@ -587,8 +589,8 @@ async def process_drone_images(
             options.extend(AERIAL_SFM_OPTIONS)
             options.extend(gps_grid_odm_options())
             options.extend(await boundary_odm_option(conn, project_id, task_id))
-            processing_mode, thermal_options = await processing_mode_and_options(
-                conn, proj_row, project_id, task_id
+            processing_mode, thermal_options = processing_mode_and_options(
+                proj_row, flight_conditions
             )
             options.extend(thermal_options)
             image_count = await count_assigned_images(conn, task_id=task_id)
@@ -765,11 +767,9 @@ def gps_grid_odm_options() -> list[dict[str, Any]]:
     ]
 
 
-async def processing_mode_and_options(
-    conn,
+def processing_mode_and_options(
     project_row: dict[str, Any] | None,
-    project_id: uuid.UUID,
-    task_id: uuid.UUID,
+    flight_conditions: dict[str, Any] | None,
 ) -> tuple[ProcessingMode, list[dict[str, Any]]]:
     """Thermal projects need ScaleODM's thermal mode and their flight conditions."""
     if not project_row or not is_thermal(project_row["final_output"]):
@@ -777,26 +777,8 @@ async def processing_mode_and_options(
     distance_m = thermal_conditions.flight_height_m(
         project_row["gsd_cm_px"], project_row["altitude_from_ground"]
     )
-    options, warnings = await thermal_conditions.thermal_odm_options(
-        conn, project_id, distance_m, task_id
-    )
-    for warning in warnings:
-        log.warning(f"Project {project_id} task {task_id}: {warning}")
-    return "thermal", options
-
-
-async def thermal_processing_warnings(
-    db: Connection,
-    project: project_schemas.DbProject,
-    task_id: uuid.UUID,
-) -> list[str]:
-    """Warnings to show the user when queueing a job."""
-    if not is_thermal(project.final_output):
-        return []
-    _, warnings = await thermal_conditions.thermal_odm_options(
-        db, project.id, project.altitude_from_ground, task_id
-    )
-    return warnings
+    conditions = ThermalFlightConditions.model_validate(flight_conditions)
+    return "thermal", thermal_conditions.thermal_odm_options(conditions, distance_m)
 
 
 async def count_assigned_images(

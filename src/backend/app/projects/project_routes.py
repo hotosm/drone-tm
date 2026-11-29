@@ -19,6 +19,7 @@ from app.db.enums import (
 )
 from app.dem.glo30 import enqueue_glo30_dem_download, snap_bbox
 from app.images.image_classification import ImageClassifier
+from app.images.image_schemas import ThermalFlightConditions
 from app.jaxa.upload_dem import enqueue_dem_download
 from app.projects import oam, project_deps, project_logic, project_schemas
 from app.projects.project_deps import normalize_aoi
@@ -689,8 +690,14 @@ async def process_imagery(
     db: Annotated[Connection, Depends(database.get_db)],
     redis_pool: ArqRedis = Depends(get_redis_pool),
     odm_url: str | None = Query(None, description="Custom ScaleODM server URL"),
+    flight_conditions: ThermalFlightConditions | None = None,
 ):
-    """Start a queued task to process drone imagery."""
+    """Start a queued task to process drone imagery.
+
+    Thermal tasks need the flight conditions, which only the project creator sets.
+    """
+    if is_thermal(project.final_output):
+        await check_thermal_processing(project, user_data, flight_conditions)
     pending_transfer_count = await ImageClassifier.get_task_pending_transfer_count(
         db, project.id, task_id
     )
@@ -703,7 +710,6 @@ async def process_imagery(
             ),
         )
 
-    warnings = await project_logic.thermal_processing_warnings(db, project, task_id)
     user_id = user_data.id
     job = await redis_pool.enqueue_job(
         "process_drone_images",
@@ -711,10 +717,28 @@ async def process_imagery(
         task_id,
         user_id,
         odm_url,
+        flight_conditions.model_dump() if flight_conditions else None,
         _queue_name="default_queue",
     )
 
-    return {"message": "Processing started", "job_id": job.job_id, "warnings": warnings}
+    return {"message": "Processing started", "job_id": job.job_id}
+
+
+async def check_thermal_processing(
+    project: project_schemas.DbProject,
+    user: AuthUser,
+    flight_conditions: ThermalFlightConditions | None,
+) -> None:
+    if not await (IsSuperUser() | IsProjectCreator()).has_permission(user, project):
+        raise HTTPException(
+            status_code=HTTPStatus.FORBIDDEN,
+            detail="Only the project creator can process thermal tasks.",
+        )
+    if flight_conditions is None:
+        raise HTTPException(
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            detail="Thermal tasks need the flight conditions (at least the air temperature).",
+        )
 
 
 @router.post("/retry_transfer/{project_id}/{task_id}/", tags=["Image Processing"])

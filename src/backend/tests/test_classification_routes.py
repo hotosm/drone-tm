@@ -1372,21 +1372,21 @@ async def test_task_imagery_summary(client, db, auth_user, create_test_project):
 
 
 @pytest.mark.asyncio
-async def test_flight_conditions_return_404_for_non_thermal_projects(
+async def test_flight_conditions_suggestion_is_404_for_non_thermal_projects(
     client, create_test_project
 ):
-    project_id = create_test_project
-    batch_url = f"/api/projects/{project_id}/batch/{uuid.uuid4()}/flight-conditions/"
+    url = (
+        f"/api/projects/{create_test_project}/tasks/{uuid.uuid4()}"
+        "/flight-conditions/suggestion/"
+    )
 
-    suggestion = await client.get(f"{batch_url}suggestion/")
-    saved = await client.put(batch_url, json={"air_temp_c": 25.0, "source": "user"})
+    response = await client.get(url)
 
-    assert suggestion.status_code == 404
-    assert saved.status_code == 404
+    assert response.status_code == 404
 
 
 @pytest.mark.asyncio
-async def test_flight_conditions_forbidden_for_other_users(
+async def test_flight_conditions_suggestion_forbidden_for_other_users(
     app, client, create_test_project
 ):
     """Only the project creator or a superuser sets the thermal calibration inputs."""
@@ -1399,12 +1399,11 @@ async def test_flight_conditions_forbidden_for_other_users(
         is_superuser=False,
     )
     app.dependency_overrides[login_dependency] = lambda: other_user
-    batch_url = (
-        f"/api/projects/{create_test_project}/batch/{uuid.uuid4()}/flight-conditions/"
+    url = (
+        f"/api/projects/{create_test_project}/tasks/{uuid.uuid4()}"
+        "/flight-conditions/suggestion/"
     )
 
-    suggestion = await client.get(f"{batch_url}suggestion/")
-    saved = await client.put(batch_url, json={"air_temp_c": 25.0, "source": "user"})
+    response = await client.get(url)
 
-    assert suggestion.status_code == 403
-    assert saved.status_code == 403
+    assert response.status_code == 403

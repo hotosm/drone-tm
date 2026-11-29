@@ -628,9 +628,6 @@ async def test_process_drone_images_submits_thermal_projects_in_thermal_mode(
     async def fake_prune(*args, **kwargs):
         return {"failed_count": 0}
 
-    async def fake_thermal_odm_options(*args):
-        return [{"name": "thermal-ambient", "value": 25.0}], []
-
     monkeypatch.setattr(project_logic, "submit_scaleodm_task", fake_submit)
     monkeypatch.setattr(
         project_logic, "update_task_field", fake_update_task_state_system
@@ -638,18 +635,15 @@ async def test_process_drone_images_submits_thermal_projects_in_thermal_mode(
     monkeypatch.setattr(
         project_logic.ImageClassifier, "prune_deassigned_task_images", fake_prune
     )
-    monkeypatch.setattr(
-        project_logic.thermal_conditions,
-        "thermal_odm_options",
-        fake_thermal_odm_options,
-    )
     from app.tasks import task_logic
 
     monkeypatch.setattr(
         task_logic, "update_task_state_system", fake_update_task_state_system
     )
 
-    await project_logic.process_drone_images(ctx, project_id, task_id, "user-123")
+    await project_logic.process_drone_images(
+        ctx, project_id, task_id, "user-123", flight_conditions={"air_temp_c": 25.0}
+    )
 
     submitted = submit_calls[0]
     names = {opt["name"]: opt["value"] for opt in submitted["options"]}

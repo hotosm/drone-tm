@@ -60,9 +60,7 @@ easier to compare sites and times of day later.
 
 Make a separate DroneTM project for each time of day (morning, noon and
 evening), all with the same area. Temperatures shift so much between
-sessions that they can't be processed together. DroneTM will warn you if
-the air temperatures across a project's uploads look like they came from
-different times of day.
+sessions that they can't be processed together.
 
 When creating each project:
 
@@ -177,15 +175,16 @@ still on site:
 
 ## Processing
 
-Upload the photos to the task in DroneTM as usual. When uploading thermal
-imagery you'll be asked for the flight conditions:
+Upload the photos to the task in DroneTM as usual. When the project creator
+processes a task, they are asked for that flight's conditions:
 
 - DroneTM suggests the air temperature and humidity from weather data for
-  the time and place of the flight.
-- If you measured them on site, enter those instead, as they will be more
-  accurate.
-- If you skip this, the conversion uses whatever the pilot app saved in the
-  photos, which is often just the app defaults.
+  the time and place of the task's photos.
+- If the pilot measured them on site, enter those instead, as they will be
+  more accurate. Pilots should pass their readings to the project creator.
+- Thermal tasks are processed one at a time, as each flight has its own
+  conditions. The values used are listed in `thermal_conversion.log` in the
+  task's outputs.
 
 DroneTM then converts the R-JPEG photos into temperatures and stitches them
 into a thermal map, in °C. Check the result shows sensible temperatures

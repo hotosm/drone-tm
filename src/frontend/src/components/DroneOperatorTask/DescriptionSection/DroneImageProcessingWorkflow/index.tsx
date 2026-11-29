@@ -13,7 +13,6 @@ import {
 } from "@Api/projects";
 import { m } from "@/paraglide/messages";
 import ImageUpload from "./ImageUpload";
-import FlightConditions from "./FlightConditions";
 import ImageReview from "./ImageReview";
 
 // ─── Upload Imagery Dialog ───────────────────────────────────────────────────
@@ -24,18 +23,11 @@ interface IUploadImageryDialogProps {
   isOpen: boolean;
   onClose: () => void;
   projectId: string;
-  askFlightConditions: boolean;
 }
 
-export const UploadImageryDialog = ({
-  isOpen,
-  onClose,
-  projectId,
-  askFlightConditions,
-}: IUploadImageryDialogProps) => {
+export const UploadImageryDialog = ({ isOpen, onClose, projectId }: IUploadImageryDialogProps) => {
   const queryClient = useQueryClient();
   const [batchIds, setBatchIds] = useState<string[]>([]);
-  const [savedConditionBatchIds, setSavedConditionBatchIds] = useState<string[]>([]);
   const [hasUploaded, setHasUploaded] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [showAbortConfirmation, setShowAbortConfirmation] = useState(false);
@@ -95,9 +87,6 @@ export const UploadImageryDialog = ({
     setIsUploading(false);
     setHasUploaded(true);
   }, []);
-
-  const hasUnsavedConditions =
-    askFlightConditions && batchIds.some((id) => !savedConditionBatchIds.includes(id));
 
   const handleClose = () => {
     if (batchIds.length > 0 && hasUploaded) {
@@ -166,16 +155,6 @@ export const UploadImageryDialog = ({
               onUploadStart={handleUploadStart}
               onUploadComplete={handleUploadComplete}
             />
-            {askFlightConditions &&
-              batchIds.map((batchId) => (
-                <FlightConditions
-                  key={batchId}
-                  projectId={projectId}
-                  batchId={batchId}
-                  showCapturedAt={batchIds.length > 1}
-                  onSaved={() => setSavedConditionBatchIds((prev) => [...prev, batchId])}
-                />
-              ))}
           </div>
 
           {hasUploaded && !isUploading && (
@@ -237,14 +216,6 @@ export const UploadImageryDialog = ({
               {m.imagery_upload_keep_images_body()}
             </p>
             <div className="naxatw-flex naxatw-flex-col naxatw-gap-3">
-              {hasUnsavedConditions && !showDeleteConfirmation && (
-                <div className="naxatw-flex naxatw-items-center naxatw-gap-2 naxatw-rounded naxatw-border naxatw-border-amber-300 naxatw-bg-amber-50 naxatw-p-3 naxatw-text-sm naxatw-text-amber-800">
-                  <span className="material-icons naxatw-text-base naxatw-text-amber-600">
-                    warning
-                  </span>
-                  {m.thermal_conditions_unsaved_warning()}
-                </div>
-              )}
               {showDeleteConfirmation && (
                 <div className="naxatw-border-red-300 naxatw-bg-red-50 naxatw-text-red-700 naxatw-flex naxatw-items-center naxatw-gap-2 naxatw-rounded naxatw-border naxatw-p-3 naxatw-text-sm">
                   <span className="material-icons naxatw-text-red-500 naxatw-text-base">

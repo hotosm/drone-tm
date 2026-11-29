@@ -1,7 +1,7 @@
 """Pydantic schemas for project images."""
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
 from app.db.enums import ImageStatus
@@ -83,9 +83,8 @@ class ProjectImageOut(ProjectImageBase):
 
 
 class FlightConditionsSuggestion(BaseModel):
-    """Open-Meteo conditions for a batch. image_count is 0 until images are ingested."""
+    """Open-Meteo conditions for a task's photos, empty if unavailable."""
 
-    image_count: int
     captured_at: datetime | None = None
     air_temp_c: float | None = None
     humidity_pct: float | None = None
@@ -96,18 +95,10 @@ MIN_AIR_TEMP_C = -60
 MAX_AIR_TEMP_C = 70
 
 
-class ThermalFlightConditionsIn(BaseModel):
-    """Flight conditions confirmed by the user for one thermal upload batch."""
+class ThermalFlightConditions(BaseModel):
+    """Flight conditions the creator confirms when processing a thermal task."""
 
-    captured_at: datetime | None = None
     air_temp_c: float = Field(ge=MIN_AIR_TEMP_C, le=MAX_AIR_TEMP_C)
     humidity_pct: float | None = Field(None, ge=0, le=100)
     # Leave empty to use the air temperature.
     reflected_temp_c: float | None = Field(None, ge=MIN_AIR_TEMP_C, le=MAX_AIR_TEMP_C)
-    source: Literal["open_meteo", "user"]
-
-
-class ThermalFlightConditionsOut(ThermalFlightConditionsIn):
-    batch_id: UUID
-    project_id: UUID
-    created_at: datetime

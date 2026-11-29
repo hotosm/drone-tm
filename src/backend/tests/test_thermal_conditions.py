@@ -1,12 +1,11 @@
 import uuid
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 
 import aiohttp
 import pytest
 from app.db.enums import FinalOutput
 from app.images import thermal_conditions
-from app.images.image_schemas import ThermalFlightConditionsIn
+from app.images.image_schemas import ThermalFlightConditions
 from app.projects import project_logic
 from app.projects.project_schemas import ProjectIn
 from pydantic import ValidationError
@@ -14,10 +13,6 @@ from pydantic import ValidationError
 
 def _options(options: list[dict]) -> dict:
     return {option["name"]: option["value"] for option in options}
-
-
-def _batch(air, humidity=None, reflected=None) -> dict:
-    return {"air_temp_c": air, "humidity_pct": humidity, "reflected_temp_c": reflected}
 
 
 # ── Flight conditions input ───────────────────────────────────────────────────
@@ -34,10 +29,10 @@ def _batch(air, humidity=None, reflected=None) -> dict:
     ],
 )
 def test_flight_conditions_reject_implausible_values(field, value):
-    conditions = {"air_temp_c": 25.0, "source": "user", field: value}
+    conditions = {"air_temp_c": 25.0, field: value}
 
     with pytest.raises(ValidationError):
-        ThermalFlightConditionsIn(**conditions)
+        ThermalFlightConditions(**conditions)
 
 
 def test_thermal_output_cannot_be_combined_with_other_outputs(project_info):
@@ -50,27 +45,26 @@ def test_thermal_output_cannot_be_combined_with_other_outputs(project_info):
 # ── ScaleODM options ──────────────────────────────────────────────────────────
 
 
-def test_thermal_options_average_the_job_batches():
-    options, warnings = thermal_conditions.build_thermal_odm_options(
-        [_batch(26.0, humidity=80, reflected=20.0), _batch(28.0, humidity=70)],
-        distance_m=100.0,
+def test_thermal_options_use_the_confirmed_conditions():
+    conditions = ThermalFlightConditions(
+        air_temp_c=26.0, humidity_pct=80, reflected_temp_c=20.0
     )
+
+    options = thermal_conditions.thermal_odm_options(conditions, distance_m=100.0)
 
     assert _options(options) == {
         "thermal-emissivity": thermal_conditions.DEFAULT_EMISSIVITY,
+        "thermal-ambient": 26.0,
+        "thermal-reflection": 20.0,
+        "thermal-humidity": 80,
         "thermal-distance": 100.0,
-        "thermal-ambient": 27.0,
-        # The second batch has no reflected value, so its air temperature is used.
-        "thermal-reflection": 24.0,
-        "thermal-humidity": 75.0,
     }
-    assert warnings == []
 
 
-def test_thermal_options_omit_unknown_humidity_and_distance():
-    options, _ = thermal_conditions.build_thermal_odm_options(
-        [_batch(25.0)], distance_m=None
-    )
+def test_thermal_options_default_reflection_to_air_and_omit_unknowns():
+    conditions = ThermalFlightConditions(air_temp_c=25.0)
+
+    options = thermal_conditions.thermal_odm_options(conditions, distance_m=None)
 
     assert _options(options) == {
         "thermal-emissivity": thermal_conditions.DEFAULT_EMISSIVITY,
@@ -87,35 +81,6 @@ def test_flight_height_follows_the_planner():
     assert thermal_conditions.flight_height_m(9, 50.0) == gsd_height
     assert thermal_conditions.flight_height_m(None, 50.0) == 50.0
     assert thermal_conditions.flight_height_m(None, None) is None
-
-
-def test_thermal_options_warn_but_still_submit_when_air_temps_differ():
-    options, warnings = thermal_conditions.build_thermal_odm_options(
-        [_batch(22.0), _batch(31.0)], distance_m=80.0
-    )
-
-    assert _options(options)["thermal-ambient"] == 26.5
-    assert len(warnings) == 1
-    assert "9.0 °C" in warnings[0]
-
-
-def test_thermal_options_warn_about_batches_without_conditions():
-    options, warnings = thermal_conditions.build_thermal_odm_options(
-        [_batch(25.0), _batch(None)], distance_m=80.0
-    )
-
-    assert _options(options)["thermal-ambient"] == 25.0
-    assert len(warnings) == 1
-    assert warnings[0].startswith("1 of 2 upload batches have no saved")
-
-
-def test_thermal_options_without_any_conditions_still_submit_and_warn():
-    options, warnings = thermal_conditions.build_thermal_odm_options(
-        [], distance_m=80.0
-    )
-
-    assert _options(options) == {"thermal-emissivity": 0.95, "thermal-distance": 80.0}
-    assert warnings == [thermal_conditions.NO_CONDITIONS_WARNING]
 
 
 # ── Open-Meteo lookup ─────────────────────────────────────────────────────────
@@ -199,14 +164,13 @@ class _FakeDb:
 
 
 @pytest.mark.asyncio
-async def test_suggestion_is_empty_while_images_are_still_ingesting():
+async def test_suggestion_is_empty_without_task_photos():
     db = _FakeDb({"image_count": 0, "lat": None, "lon": None, "median_exif": None})
 
     suggestion = await thermal_conditions.suggest_flight_conditions(
         db, uuid.uuid4(), uuid.uuid4()
     )
 
-    assert suggestion.image_count == 0
     assert suggestion.air_temp_c is None
 
 
@@ -230,51 +194,31 @@ async def test_suggestion_is_empty_when_open_meteo_fails(monkeypatch):
         db, uuid.uuid4(), uuid.uuid4()
     )
 
-    assert suggestion.image_count == 120
     assert suggestion.air_temp_c is None
 
 
 # ── Processing ────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.asyncio
-async def test_thermal_projects_use_thermal_mode_and_options(monkeypatch):
-    project_id = uuid.uuid4()
-    task_id = uuid.uuid4()
-    calls = []
-
-    async def fake_thermal_odm_options(*args):
-        calls.append(args)
-        return [{"name": "thermal-ambient", "value": 25.0}], ["a warning"]
-
-    monkeypatch.setattr(
-        thermal_conditions, "thermal_odm_options", fake_thermal_odm_options
-    )
+def test_thermal_projects_use_thermal_mode_and_options():
     project_row = {
         "final_output": [FinalOutput.THERMAL_ORTHOPHOTO.value],
         "gsd_cm_px": None,
-        "altitude_from_ground": 100.0,
+        "altitude_from_ground": 20.0,
     }
 
-    mode, options = await project_logic.processing_mode_and_options(
-        None, project_row, project_id, task_id
+    mode, options = project_logic.processing_mode_and_options(
+        project_row, {"air_temp_c": 25.0}
     )
 
     assert mode == "thermal"
-    assert options == [{"name": "thermal-ambient", "value": 25.0}]
-    assert calls == [(None, project_id, 100.0, task_id)]
+    assert _options(options)["thermal-ambient"] == 25.0
+    assert _options(options)["thermal-distance"] == 20.0
 
 
-@pytest.mark.asyncio
-async def test_rgb_projects_keep_standard_mode_and_no_warnings():
+def test_rgb_projects_keep_standard_mode():
     project_row = {"final_output": [FinalOutput.ORTHOPHOTO_2D.value]}
-    project = SimpleNamespace(final_output=[FinalOutput.ORTHOPHOTO_2D])
 
-    task_id = uuid.uuid4()
-
-    mode, options = await project_logic.processing_mode_and_options(
-        None, project_row, uuid.uuid4(), task_id
-    )
+    mode, options = project_logic.processing_mode_and_options(project_row, None)
 
     assert (mode, options) == ("standard", [])
-    assert await project_logic.thermal_processing_warnings(None, project, task_id) == []

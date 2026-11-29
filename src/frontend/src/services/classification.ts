@@ -105,40 +105,24 @@ export const deleteBatch = async (
 };
 
 export interface FlightConditionsSuggestion {
-  // 0 while the batch's images are still being ingested.
-  image_count: number;
   captured_at: string | null;
   air_temp_c: number | null;
   humidity_pct: number | null;
 }
 
 export interface ThermalFlightConditions {
-  captured_at: string | null;
   air_temp_c: number;
   humidity_pct: number | null;
   // null means the same as the air temperature.
   reflected_temp_c: number | null;
-  source: "open_meteo" | "user";
 }
 
 export const getFlightConditionsSuggestion = async (
   projectId: string,
-  batchId: string,
+  taskId: string,
 ): Promise<FlightConditionsSuggestion> => {
   const response = await authenticated(api).get(
-    `/projects/${projectId}/batch/${batchId}/flight-conditions/suggestion/`,
-  );
-  return response.data;
-};
-
-export const saveFlightConditions = async (
-  projectId: string,
-  batchId: string,
-  conditions: ThermalFlightConditions,
-): Promise<ThermalFlightConditions> => {
-  const response = await authenticated(api).put(
-    `/projects/${projectId}/batch/${batchId}/flight-conditions/`,
-    conditions,
+    `/projects/${projectId}/tasks/${taskId}/flight-conditions/suggestion/`,
   );
   return response.data;
 };

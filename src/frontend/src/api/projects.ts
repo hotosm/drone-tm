@@ -9,10 +9,8 @@ import {
   getProjectStatus,
   resetStaleClassification,
   getFlightConditionsSuggestion,
-  saveFlightConditions,
   BatchStatusSummary,
   FlightConditionsSuggestion,
-  ThermalFlightConditions,
 } from "@Services/classification";
 
 export interface ProjectUser {
@@ -131,28 +129,10 @@ export const useGetProjectStatusQuery = (
   });
 };
 
-export const useGetFlightConditionsSuggestionQuery = (
-  projectId: string,
-  batchId: string,
-  queryOptions?: Partial<UseQueryOptions<FlightConditionsSuggestion>>,
-) =>
+export const useGetFlightConditionsSuggestionQuery = (projectId: string, taskId: string) =>
   useQuery<FlightConditionsSuggestion>({
-    queryKey: ["flight-conditions-suggestion", projectId, batchId],
-    queryFn: () => getFlightConditionsSuggestion(projectId, batchId),
-    ...queryOptions,
-  });
-
-export const useSaveFlightConditionsMutation = (
-  mutationOptions?: UseMutationOptions<
-    ThermalFlightConditions,
-    Error,
-    { projectId: string; batchId: string; conditions: ThermalFlightConditions }
-  >,
-) =>
-  useMutation({
-    mutationFn: ({ projectId, batchId, conditions }) =>
-      saveFlightConditions(projectId, batchId, conditions),
-    ...mutationOptions,
+    queryKey: ["flight-conditions-suggestion", projectId, taskId],
+    queryFn: () => getFlightConditionsSuggestion(projectId, taskId),
   });
 
 export const useResetStaleClassificationMutation = (
