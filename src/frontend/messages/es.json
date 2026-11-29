@@ -250,7 +250,7 @@
   "create_params_gsd_label": "Distancia de muestreo en el suelo (cm/píxel)",
   "create_params_gsd_placeholder": "Introduce el GSD en cm/píxel",
   "create_params_gsd_required": "El GSD es obligatorio",
-  "create_params_gsd_too_high": "El GSD debe ser 10 o menor",
+  "create_params_gsd_too_high": "El GSD debe ser {max} o menor",
   "create_params_gsd_negative": "El GSD no puede ser negativo",
   "create_params_gsd_too_low": "El GSD debe ser de al menos 0,1 cm/píxel",
   "create_params_gsd_equivalent_altitude": "La altitud equivalente es de {altitude} m",

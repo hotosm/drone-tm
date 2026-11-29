@@ -250,7 +250,7 @@
   "create_params_gsd_label": "Jarak Pengambilan Sampel Tanah (cm/piksel)",
   "create_params_gsd_placeholder": "Masukkan GSD dalam cm/piksel",
   "create_params_gsd_required": "GSD diperlukan",
-  "create_params_gsd_too_high": "GSD harus 10 atau kurang",
+  "create_params_gsd_too_high": "GSD harus {max} atau kurang",
   "create_params_gsd_negative": "GSD tidak boleh negatif",
   "create_params_gsd_too_low": "GSD minimal 0,1 cm/piksel",
   "create_params_gsd_equivalent_altitude": "Ketinggian setara adalah {altitude} m",

@@ -47,6 +47,10 @@ const renderStrongMessage = (message: string) => {
   );
 };
 
+const MAX_ALTITUDE_M = 300;
+// Matches the gsd limit in src/flight-planner/src/core/params.ts.
+const PLANNER_MAX_GSD = 20;
+
 const sectionHeadingClass = "naxatw-mb-3 naxatw-text-body-btn naxatw-text-black";
 const helperTextClass = "naxatw-text-body-sm naxatw-text-[#68707F]";
 const infoCalloutClass =
@@ -82,6 +86,7 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
 
   const isThermal = isThermalOutput(useCase);
   const camera = getCamera(useCase);
+  const maxGsd = Math.min(Math.floor(altitudeToGsd(MAX_ALTITUDE_M, camera)), PLANNER_MAX_GSD);
 
   // get altitude
   const agl = measurementType === "gsd" ? gsdToAltitude(gsdInputValue, camera) : altitudeInputValue;
@@ -130,16 +135,15 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                   <Input
                     placeholder={m.create_params_gsd_placeholder()}
                     type="number"
-                    max={10}
+                    max={maxGsd}
                     min={0.1}
                     step="any"
                     {...register("gsd_cm_px", {
                       required: m.create_params_gsd_required(),
                       valueAsNumber: true,
-                      // The GSD at the 300 m altitude limit.
                       max: {
-                        value: Math.floor(altitudeToGsd(300, camera)),
-                        message: m.create_params_gsd_too_high(),
+                        value: maxGsd,
+                        message: m.create_params_gsd_too_high({ max: maxGsd }),
                       },
                       min: { value: 0.1, message: m.create_params_gsd_too_low() },
                     })}

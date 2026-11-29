@@ -250,7 +250,7 @@
   "create_params_gsd_label": "Ground Sampling Distance (cm/pixel)",
   "create_params_gsd_placeholder": "Enter GSD in cm/pixel",
   "create_params_gsd_required": "GSD is required",
-  "create_params_gsd_too_high": "GSD must be 10 or less",
+  "create_params_gsd_too_high": "GSD must be {max} or less",
   "create_params_gsd_negative": "GSD cannot be negative",
   "create_params_gsd_too_low": "GSD must be at least 0.1 cm/pixel",
   "create_params_gsd_equivalent_altitude": "Equivalent altitude is {altitude} m",
