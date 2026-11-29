@@ -144,7 +144,7 @@ function placemark(feature, finalIndex, lensIndex, photoSpacing, turnDamping) {
     if (takePhoto && photoSpacing === null) {
         xml += takePhotoAction("1", lensIndex);
     } else {
-        xml += gimbalRotateAction("1", gimbal);
+        xml += gimbalRotateAction("0", gimbal);
     }
 
     xml += '        </wpml:actionGroup>\n';
