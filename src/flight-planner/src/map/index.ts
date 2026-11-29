@@ -174,6 +174,14 @@ export function createMap(container: HTMLElement): MapController {
     });
   }
 
+  // Also run on load: a plan shown before then, e.g. with terrain already saved, would be lost.
+  function paintPlan(): void {
+    const pathSource = map.getSource("plan-path") as maplibregl.GeoJSONSource | undefined;
+    const wpSource = map.getSource("plan-waypoints") as maplibregl.GeoJSONSource | undefined;
+    pathSource?.setData((plan?.path ?? emptyCollection()) as never);
+    wpSource?.setData((plan?.waypoints ?? emptyCollection()) as never);
+  }
+
   const notify = () => [...changeHandlers].forEach((handler) => handler());
 
   map.on("load", () => {
@@ -327,6 +335,7 @@ export function createMap(container: HTMLElement): MapController {
 
     if (tasks.length > 0) paintTasks();
     paintNoFlyZones();
+    paintPlan();
     styleReady = true;
     applyTerrain();
 
@@ -571,10 +580,8 @@ export function createMap(container: HTMLElement): MapController {
     },
 
     showPlan(waypoints, path, dem = null) {
-      const pathSource = map.getSource("plan-path") as maplibregl.GeoJSONSource | undefined;
-      const wpSource = map.getSource("plan-waypoints") as maplibregl.GeoJSONSource | undefined;
-      pathSource?.setData((path ?? emptyCollection()) as never);
-      wpSource?.setData((waypoints ?? emptyCollection()) as never);
+      plan = waypoints && path ? { waypoints, path } : null;
+      paintPlan();
       document.documentElement.dataset.plan = waypoints ? "yes" : "no";
       const start = path?.features[0]?.geometry.coordinates[0];
       planStart = start ? [start[0], start[1]] : null;
@@ -583,7 +590,6 @@ export function createMap(container: HTMLElement): MapController {
       // Editing the area under a finished plan silently invalidates it, so the
       // AOI is locked for exactly as long as a plan is displayed.
       if (!waypoints) waypointPopup?.remove();
-      plan = waypoints && path ? { waypoints, path } : null;
       planDem = plan ? dem : null;
       applyTerrain();
 
