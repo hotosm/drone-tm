@@ -484,10 +484,16 @@ async def delete_batch(
 
 async def get_thermal_project(
     project: Annotated[
-        project_schemas.DbProject, Depends(project_deps.get_project_by_id)
+        project_schemas.DbProject,
+        Depends(
+            check_permissions(
+                IsSuperUser() | IsProjectCreator(),
+                get_obj=project_deps.get_project_by_id,
+            )
+        ),
     ],
 ) -> project_schemas.DbProject:
-    """Flight conditions only apply to thermal projects."""
+    """Flight conditions only apply to thermal projects, and only its creator sets them."""
     if not is_thermal(project.final_output):
         raise HTTPException(
             status_code=HTTPStatus.NOT_FOUND,
@@ -504,7 +510,6 @@ async def suggest_batch_flight_conditions(
     project: Annotated[project_schemas.DbProject, Depends(get_thermal_project)],
     batch_id: UUID,
     db: Annotated[Connection, Depends(database.get_db)],
-    user: Annotated[AuthUser, Depends(login_required)],
 ) -> FlightConditionsSuggestion:
     """Suggest a thermal batch's air conditions from Open-Meteo, empty if unavailable."""
     return await thermal_conditions.suggest_flight_conditions(db, project.id, batch_id)
@@ -516,7 +521,6 @@ async def save_batch_flight_conditions(
     batch_id: UUID,
     conditions: ThermalFlightConditionsIn,
     db: Annotated[Connection, Depends(database.get_db)],
-    user: Annotated[AuthUser, Depends(login_required)],
 ) -> ThermalFlightConditionsOut:
     """Save the flight conditions the user confirmed for a thermal batch."""
     saved = await thermal_conditions.save_flight_conditions(

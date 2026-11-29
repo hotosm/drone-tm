@@ -800,7 +800,9 @@ const IndividualProject = () => {
         isOpen={isUploadDialogOpen}
         onClose={() => setIsUploadDialogOpen(false)}
         projectId={projectData?.id || (id as string)}
-        isThermal={isThermalOutput(projectData?.final_output)}
+        askFlightConditions={
+          isThermalOutput(projectData?.final_output) && projectData?.author_id === userDetails?.id
+        }
       />
 
       <ClassifyImageryDialog

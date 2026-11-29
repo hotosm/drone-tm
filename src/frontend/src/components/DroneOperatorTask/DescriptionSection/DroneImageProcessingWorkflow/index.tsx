@@ -24,14 +24,14 @@ interface IUploadImageryDialogProps {
   isOpen: boolean;
   onClose: () => void;
   projectId: string;
-  isThermal: boolean;
+  askFlightConditions: boolean;
 }
 
 export const UploadImageryDialog = ({
   isOpen,
   onClose,
   projectId,
-  isThermal,
+  askFlightConditions,
 }: IUploadImageryDialogProps) => {
   const queryClient = useQueryClient();
   const [batchIds, setBatchIds] = useState<string[]>([]);
@@ -97,7 +97,7 @@ export const UploadImageryDialog = ({
   }, []);
 
   const hasUnsavedConditions =
-    isThermal && batchIds.some((id) => !savedConditionBatchIds.includes(id));
+    askFlightConditions && batchIds.some((id) => !savedConditionBatchIds.includes(id));
 
   const handleClose = () => {
     if (batchIds.length > 0 && hasUploaded) {
@@ -166,7 +166,7 @@ export const UploadImageryDialog = ({
               onUploadStart={handleUploadStart}
               onUploadComplete={handleUploadComplete}
             />
-            {isThermal &&
+            {askFlightConditions &&
               batchIds.map((batchId) => (
                 <FlightConditions
                   key={batchId}
