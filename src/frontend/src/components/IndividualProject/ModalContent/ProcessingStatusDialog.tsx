@@ -14,7 +14,7 @@ import {
   TaskImagerySummary,
   ProjectCoverage,
 } from "@Services/classification";
-import { formatString, buildDownloadUrl } from "@Utils/index";
+import { formatString, buildDownloadUrl, isThermalOutput } from "@Utils/index";
 import { Button } from "@Components/RadixComponents/Button";
 import Icon from "@Components/common/Icon";
 import { toggleModal } from "@Store/actions/common";
@@ -48,6 +48,7 @@ type ProcessingDialogTask = {
 
 type ProcessingDialogProjectDetail = {
   total_task_count?: number;
+  final_output?: string[];
   has_gcp?: boolean;
   image_processing_status?: string;
   orthophoto_url?: string | null;
@@ -144,6 +145,7 @@ const ProcessingStatusDialog = () => {
   const { mutateAsync: processTask } = useMutation({
     mutationFn: ({ taskId, odmUrl }: { taskId: string; odmUrl?: string }) =>
       postProcessImagery(projectId, taskId, odmUrl),
+    onSuccess: (res) => res.data.warnings.forEach((warning: string) => toast.warn(warning)),
   });
 
   const { mutate: startAllImageProcessing, isPending: isProcessingAll } = useMutation({
@@ -558,6 +560,9 @@ const ProcessingStatusDialog = () => {
   const isFinalProcessingRunning = isProjectProcessing || isProcessingAll;
 
   const finalProcessingDisabledReason = useMemo(() => {
+    if (isThermalOutput(projectDetail?.final_output)) {
+      return m.processing_dialog_thermal_per_task();
+    }
     if (isFinalProcessingRunning) {
       return m.processing_dialog_already_in_progress();
     }
@@ -568,7 +573,7 @@ const ProcessingStatusDialog = () => {
       return m.processing_dialog_no_imagery_available();
     }
     return "";
-  }, [isFinalProcessingRunning, totalTaskCount, totalProcessable]);
+  }, [projectDetail?.final_output, isFinalProcessingRunning, totalTaskCount, totalProcessable]);
 
   const hasSavedGcp = Boolean(projectDetail?.has_gcp);
 

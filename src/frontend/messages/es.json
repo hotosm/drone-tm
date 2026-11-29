@@ -1009,6 +1009,7 @@
   "processing_dialog_already_in_progress": "El procesamiento final ya está en curso.",
   "processing_dialog_no_tasks_available": "Aún no hay tareas de proyecto disponibles.",
   "processing_dialog_no_imagery_available": "Ninguna tarea tiene imágenes disponibles para procesar. Sube imágenes primero.",
+  "processing_dialog_thermal_per_task": "Los proyectos térmicos se procesan tarea por tarea, así que cada tarea obtiene su propio mapa térmico.",
   "processing_dialog_final_submitting": "Se está enviando el procesamiento final...",
   "processing_dialog_final_in_progress": "El procesamiento final está en curso. Consulta la cola para más detalles.",
   "processing_dialog_final_failed": "El procesamiento final falló. Revisa las imágenes en el paso de Verificación e inténtalo de nuevo.",
