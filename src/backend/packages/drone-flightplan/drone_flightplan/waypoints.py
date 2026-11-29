@@ -12,7 +12,7 @@ from shapely.geometry.base import BaseGeometry
 from shapely.ops import transform
 
 from drone_flightplan.calculate_parameters import calculate_parameters
-from drone_flightplan.drone_type import DRONE_SPECS, DroneType
+from drone_flightplan.drone_type import DRONE_SPECS, PILOT_2_DRONES, DroneType
 from drone_flightplan.enums import FlightMode, GimbalAngle
 
 log = logging.getLogger(__name__)
@@ -707,6 +707,9 @@ def create_waypoint(
               flag, a flag if returning home early would cross a no-fly zone,
               and the estimated flight time.
     """
+    # Pilot 2 maps at nadir
+    if drone_type in PILOT_2_DRONES:
+        gimbal_angle = GimbalAngle.NADIR
 
     parameters = calculate_parameters(
         forward_overlap,
@@ -734,7 +737,8 @@ def create_waypoint(
     #
     # Waypoint mode is not affected. The apparent E-W / N-S gap difference
     # is purely an result of the the 4:3 sensor.
-    if mode == FlightMode.WAYLINES:
+    # Pilot 2 drones shoot by distance, so have no timer gap
+    if mode == FlightMode.WAYLINES and drone_type not in PILOT_2_DRONES:
         image_interval = 2  # seconds; matches default in calculate_parameters
         ground_speed = parameters["ground_speed"]
         forward_photo_height = parameters["forward_photo_height"]
@@ -908,6 +912,9 @@ def create_waypoint(
                 "gimbal_angle": wp["gimbal_angle"],
             },
         )
+        if drone_type in PILOT_2_DRONES:
+            # Tells the DJI writer to shoot by distance
+            feature["properties"]["photo_spacing"] = forward_spacing
         features.append(feature)
     feature_collection = geojson.FeatureCollection(features)
 

@@ -6,6 +6,7 @@ import math
 from drone_flightplan.drone_type import (
     DRONE_PARAMS,
     DRONE_SPECS,
+    PILOT_2_DRONES,
     DroneType,
     drone_type_arg,
 )
@@ -179,23 +180,12 @@ def calculate_parameters(
     side_spacing = side_photo_width - side_overlap_distance
     ground_speed = forward_spacing / image_interval
 
-    # Cap ground speed based on drone-specific limits.
-    # DJI RC2 controller silently resets speeds > 12 m/s down to 2.5 m/s, so we
-    # stay safely below that ceiling. The calculated speed from forward overlap must
-    # be respected when it is already below the cap (e.g. high overlap → slow speed).
-    if drone_type in [
-        DroneType.DJI_MINI_5_PRO,
-        DroneType.DJI_MINI_4_PRO,
-        DroneType.DJI_AIR_3,
-    ]:
-        ground_speed = min(ground_speed, 11.5)
-    elif drone_type == DroneType.POTENSIC_ATOM_1:
-        # NOTE This seems to be the max speed for the Potensic Atom 1
-        # upon testing. This value could be updated if reported otherwise
-        ground_speed = min(ground_speed, 8.0)
+    max_ground_speed = drone_specs["MAX_GROUND_SPEED"]
+    if drone_type in PILOT_2_DRONES:
+        # Shoots by distance, so the photo timer doesn't limit speed
+        ground_speed = max_ground_speed
     else:
-        # FIXME is this default appropriate for all drones?
-        ground_speed = min(ground_speed, 11.5)
+        ground_speed = min(ground_speed, max_ground_speed)
 
     adjusted_max_battery_life = calculate_adjusted_max_battery_life(
         drone_type, ground_speed
