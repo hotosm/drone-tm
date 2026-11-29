@@ -255,6 +255,7 @@
   "create_params_gsd_too_low": "GSD must be at least 0.1 cm/pixel",
   "create_params_gsd_equivalent_altitude": "Equivalent altitude is {altitude} m",
   "create_params_gsd_recommended": "Recommended: ~4 cm/pixel. This provides high-quality imagery for mapping while keeping individual faces unidentifiable in the final output (important when uploading to public platforms such as OpenAerialMap).",
+  "create_params_gsd_recommended_thermal": "Recommended: 9 cm/pixel, about 100 m above ground. This matches the field team's DJI Pilot 2 missions and is enough for thermal photos to line up with each other.",
   "create_params_altitude_label": "Altitude From Ground (meter)",
   "create_params_altitude_placeholder": "Enter Altitude From Ground in meter",
   "create_params_altitude_required": "Altitude From ground is Required",

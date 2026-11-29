@@ -255,6 +255,7 @@
   "create_params_gsd_too_low": "El GSD debe ser de al menos 0,1 cm/píxel",
   "create_params_gsd_equivalent_altitude": "La altitud equivalente es de {altitude} m",
   "create_params_gsd_recommended": "Recomendado: ~4 cm/píxel. Esto proporciona imágenes de alta calidad para cartografía, manteniendo los rostros individuales no identificables en el resultado final (importante al subir datos a plataformas públicas como OpenAerialMap).",
+  "create_params_gsd_recommended_thermal": "Recomendado: 9 cm/píxel, unos 100 m sobre el suelo. Coincide con las misiones de DJI Pilot 2 del equipo de campo y basta para que las fotos térmicas se alineen entre sí.",
   "create_params_altitude_label": "Altitud sobre el suelo (metros)",
   "create_params_altitude_placeholder": "Introduce la altitud sobre el suelo en metros",
   "create_params_altitude_required": "La altitud sobre el suelo es obligatoria",

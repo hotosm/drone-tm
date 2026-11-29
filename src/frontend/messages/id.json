@@ -255,6 +255,7 @@
   "create_params_gsd_too_low": "GSD minimal 0,1 cm/piksel",
   "create_params_gsd_equivalent_altitude": "Ketinggian setara adalah {altitude} m",
   "create_params_gsd_recommended": "Direkomendasikan: ~4 cm/piksel. Ini menghasilkan citra berkualitas tinggi untuk pemetaan sekaligus menjaga agar wajah individu tidak dapat diidentifikasi pada hasil akhir (penting saat mengunggah ke platform publik seperti OpenAerialMap).",
+  "create_params_gsd_recommended_thermal": "Direkomendasikan: 9 cm/piksel, sekitar 100 m di atas tanah. Ini sesuai dengan misi DJI Pilot 2 tim lapangan dan cukup agar foto termal dapat saling menyambung.",
   "create_params_altitude_label": "Ketinggian dari tanah (meter)",
   "create_params_altitude_placeholder": "Masukkan ketinggian dari tanah dalam meter",
   "create_params_altitude_required": "Ketinggian dari tanah wajib diisi",

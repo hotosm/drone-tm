@@ -160,7 +160,11 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                   {errors?.gsd_cm_px?.message && (
                     <ErrorMessage message={errors?.gsd_cm_px?.message as string} />
                   )}
-                  <p className={helperTextClass}>{m.create_params_gsd_recommended()}</p>
+                  <p className={helperTextClass}>
+                    {isThermal
+                      ? m.create_params_gsd_recommended_thermal()
+                      : m.create_params_gsd_recommended()}
+                  </p>
                 </FormControl>
               ) : (
                 <FormControl className="naxatw-gap-1">
