@@ -42,6 +42,9 @@ log = logging.getLogger(__name__)
 # Drone, drone sub, payload and payload sub enum values. DJI Fly uses the
 # same for every drone.
 DJI_FLY_ENUM_VALUES = (68, 0, None, None)
+# Pilot 2's own defaults
+PILOT_2_TAKEOFF_SECURITY_HEIGHT_M = 20
+PILOT_2_TRANSITIONAL_SPEED = 15
 EARTH_RADIUS_M = 6371008.8
 # As in DJI Pilot 2's own exports
 MAX_TURN_DAMPING_M = 10
@@ -422,6 +425,13 @@ def create_placemark(
     use_straight_line = ET.SubElement(placemark_el, "wpml:useStraightLine")
     use_straight_line.text = "1"
 
+    # Pilot 2 drones set the gimbal at the start and shoot by distance, as Pilot 2 does
+    if photo_spacing is not None:
+        create_continuous_shooting_groups(
+            placemark_el, index, final_index, photo_spacing, gimbal_angle, lens_index
+        )
+        return placemark_el
+
     # Action groups
     action_group1 = create_action_group(
         placemark_el,
@@ -432,13 +442,12 @@ def create_placemark(
         trigger_type="reachPoint",
     )
 
-    if take_photo and photo_spacing is None:
+    if take_photo:
         # Waypoint mode: one photo per waypoint; waypointSpeed controls timing.
         take_photo_action(action_group1, "1", lens_index)
     else:
-        # Waylines mode: Pilot 2 drones shoot by distance. Other drones use the
-        # operator's manual 2 s timer, so waypointSpeed comes from the
-        # overlap-derived ground speed.
+        # Waylines mode: the operator's manual 2 s timer, so waypointSpeed comes
+        # from the overlap-derived ground speed.
         # The in-WPML interval timer (issue #612) is commented out below as it does
         # not work reliably; for now operators must start/stop the timer manually.
         gimbal_rotate_action(action_group1, "1", str(gimbal_angle))
@@ -466,11 +475,6 @@ def create_placemark(
         #         placemark_el, group_id="99", index=index, stop=True
         #     )
         #     take_photo_action(action_group1, "1")
-
-    if photo_spacing is not None:
-        create_continuous_shooting_groups(
-            placemark_el, index, final_index, photo_spacing, gimbal_angle, lens_index
-        )
 
     # Final action group = smoothly rotate the gimbal toward the target angle
     gimbal_rotate_action(
@@ -510,10 +514,18 @@ def create_mission_config(global_height, drone_type: DroneType):
     # execute_rc_lost_action = ET.SubElement(mission_config, "wpml:executeRCLostAction")
     # execute_rc_lost_action.text = str(RCLostAction.GO_BACK.value)
 
+    transitional_speed = 2.5
+    if params["DJI_APP"] == DjiApp.PILOT_2:
+        takeoff_security_height = ET.SubElement(
+            mission_config, "wpml:takeOffSecurityHeight"
+        )
+        takeoff_security_height.text = str(PILOT_2_TAKEOFF_SECURITY_HEIGHT_M)
+        transitional_speed = PILOT_2_TRANSITIONAL_SPEED
+
     global_transitional_speed = ET.SubElement(
         mission_config, "wpml:globalTransitionalSpeed"
     )
-    global_transitional_speed.text = "2.5"
+    global_transitional_speed.text = str(transitional_speed)
 
     global_rth_height = ET.SubElement(mission_config, "wpml:globalRTHHeight")
     global_rth_height.text = str(global_height)

@@ -15,6 +15,9 @@ var EARTH_RADIUS_M = 6371008.8;
 // As in DJI Pilot 2's own exports
 var MAX_TURN_DAMPING_M = 10;
 var START_HOVER_SECONDS = 1;
+// Pilot 2's own defaults
+var PILOT_2_TAKEOFF_SECURITY_HEIGHT_M = 20;
+var PILOT_2_TRANSITIONAL_SPEED = 15;
 
 // Build WPML XML string for DJI flight controller
 // Uses string concatenation since QML JS has no XML DOM API
@@ -26,7 +29,8 @@ function createWpml(placemarks, globalHeight, droneType, flightMode) {
     xml += '  <Document>\n';
 
     // Mission config
-    xml += missionConfig(globalHeight, DJI_ENUM_VALUES[droneType] || DJI_FLY_ENUM_VALUES);
+    var enumValues = DJI_ENUM_VALUES[droneType];
+    xml += missionConfig(globalHeight, enumValues || DJI_FLY_ENUM_VALUES, enumValues !== undefined);
 
     // Folder with waypoints
     xml += '    <Folder>\n';
@@ -70,12 +74,17 @@ function createWpml(placemarks, globalHeight, droneType, flightMode) {
     return xml;
 }
 
-function missionConfig(globalHeight, enumValues) {
+function missionConfig(globalHeight, enumValues, isPilot2) {
     var xml = '    <wpml:missionConfig>\n';
     xml += '      <wpml:flyToWaylineMode>safely</wpml:flyToWaylineMode>\n';
     xml += '      <wpml:finishAction>goHome</wpml:finishAction>\n';
     xml += '      <wpml:exitOnRCLost>goContinue</wpml:exitOnRCLost>\n';
-    xml += '      <wpml:globalTransitionalSpeed>2.5</wpml:globalTransitionalSpeed>\n';
+    var transitionalSpeed = 2.5;
+    if (isPilot2) {
+        xml += '      <wpml:takeOffSecurityHeight>' + PILOT_2_TAKEOFF_SECURITY_HEIGHT_M + '</wpml:takeOffSecurityHeight>\n';
+        transitionalSpeed = PILOT_2_TRANSITIONAL_SPEED;
+    }
+    xml += '      <wpml:globalTransitionalSpeed>' + transitionalSpeed + '</wpml:globalTransitionalSpeed>\n';
     xml += '      <wpml:globalRTHHeight>' + globalHeight + '</wpml:globalRTHHeight>\n';
     xml += '      <wpml:droneInfo>\n';
     xml += '        <wpml:droneEnumValue>' + enumValues[0] + '</wpml:droneEnumValue>\n';
@@ -130,6 +139,13 @@ function placemark(feature, finalIndex, lensIndex, photoSpacing, turnDamping) {
     xml += '        </wpml:waypointTurnParam>\n';
     xml += '        <wpml:useStraightLine>1</wpml:useStraightLine>\n';
 
+    // Pilot 2 drones set the gimbal at the start and shoot by distance, as Pilot 2 does
+    if (photoSpacing !== null) {
+        xml += continuousShootingGroups(index, finalIndex, photoSpacing, gimbal, lensIndex);
+        xml += '      </Placemark>\n';
+        return xml;
+    }
+
     // Action group 1: photo or gimbal rotate at waypoint
     xml += '        <wpml:actionGroup>\n';
     xml += '          <wpml:actionGroupId>1</wpml:actionGroupId>\n';
@@ -140,18 +156,14 @@ function placemark(feature, finalIndex, lensIndex, photoSpacing, turnDamping) {
     xml += '            <wpml:actionTriggerType>reachPoint</wpml:actionTriggerType>\n';
     xml += '          </wpml:actionTrigger>\n';
 
-    // Pilot 2 drones shoot by distance, others use the manual photo timer
-    if (takePhoto && photoSpacing === null) {
+    // Waylines mode uses the manual photo timer
+    if (takePhoto) {
         xml += takePhotoAction("1", lensIndex);
     } else {
         xml += gimbalRotateAction("0", gimbal);
     }
 
     xml += '        </wpml:actionGroup>\n';
-
-    if (photoSpacing !== null) {
-        xml += continuousShootingGroups(index, finalIndex, photoSpacing, gimbal, lensIndex);
-    }
 
     // Action group 3: smooth gimbal rotation
     xml += smoothGimbalGroup(index, gimbal);
