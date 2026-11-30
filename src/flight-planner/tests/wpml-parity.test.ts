@@ -17,12 +17,17 @@ const reference = JSON.parse(
   }
 >;
 
-// Python writes "7.0" where JS writes "7", so numbers are compared by value
-function leafValues(wpml: string): string[] {
-  return [...wpml.matchAll(/<([\w:]+)>([^<]*)<\/\1>/g)].map(([, tag, text]) => {
-    const value = text.trim() !== "" && Number.isFinite(Number(text)) ? Number(text) : text;
-    return `${tag}=${value}`;
-  });
+// The whole document must match. Only formatting differs: Python writes
+// single-quoted declarations, no indentation and "7.0" where JS writes "7".
+function canonical(xml: string): string {
+  return xml
+    .replace(/^<\?xml[^>]*\?>/, "")
+    .replace(/>\s+</g, "><")
+    .replace(/>([^<]+)</g, (_, text: string) => {
+      const value = text.trim();
+      return `>${Number.isFinite(Number(value)) ? Number(value) : value}<`;
+    })
+    .trim();
 }
 
 describe("DJI WPML matches drone_flightplan.output.dji", () => {
@@ -30,6 +35,6 @@ describe("DJI WPML matches drone_flightplan.output.dji", () => {
     const globalHeight = placemarks.features[0].geometry.coordinates[2] as number;
     const js = createWpml(placemarks, globalHeight, droneType, flightMode);
 
-    expect(leafValues(js)).toEqual(leafValues(wpml));
+    expect(canonical(js)).toBe(canonical(wpml));
   });
 });
