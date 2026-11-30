@@ -8,6 +8,11 @@ version will be based on our 2026 fieldwork in Bo, Sierra Leone.
 
 ### A1. Well in advance
 
+- Decide where to fly. Use the **council's administrative boundary** as the
+  area, as that is what their permission covers. In Bo we tried using
+  MapSwipe to map the full extent of the urban area, but it was much larger
+  and crossed into another council's area, needing a second set of
+  permissions.
 - Contact the authorities early, as flight approval can take weeks:
   - The city council: both the administrative head (chief administrator)
     and the political head (mayor).
