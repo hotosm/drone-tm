@@ -7,7 +7,17 @@ import { FormControl, Label, Input } from "@Components/common/FormUI";
 import { Button } from "@Components/RadixComponents/Button";
 import { toast } from "react-toastify";
 import { setCreateProjectState } from "@Store/actions/createproject";
-import { convertGeojsonToFile } from "@Utils/convertLayerUtils";
+import FileUpload from "@Components/common/UploadArea";
+import flatten from "@turf/flatten";
+import intersect from "@turf/intersect";
+import { featureCollection, multiPolygon } from "@turf/helpers";
+import type { AllGeoJSON } from "@turf/helpers";
+import type { Feature, MultiPolygon, Polygon } from "geojson";
+import {
+  convertGeojsonToFile,
+  hasOutOfRangeCoordinates,
+  validateGeoJSON,
+} from "@Utils/convertLayerUtils";
 import prepareFormData from "@Utils/prepareFormData";
 import { getProjectWayPoints, postPreviewSplitBySquare } from "@Services/createproject";
 import { m } from "@/paraglide/messages";
@@ -73,11 +83,41 @@ export default function GenerateTasks({ formProps }: { formProps: any }) {
 
   // console.log(dem, isTerrainFollow, demType, 'types');
 
+  const uploadTasks = async (files: Record<string, any>[]) => {
+    try {
+      const geojson: any = await validateGeoJSON(files[0]?.file);
+      if (hasOutOfRangeCoordinates(geojson)) {
+        toast.error(m.create_aoi_projected_coordinates());
+        return false;
+      }
+      const tasks = flatten(geojson as AllGeoJSON).features as Feature<Polygon>[];
+      if (!tasks.every((task) => task.geometry.type === "Polygon")) {
+        toast.error(m.create_generate_upload_invalid());
+        return false;
+      }
+      const areas = flatten(projectArea as AllGeoJSON).features as Feature<Polygon>[];
+      const aoi = multiPolygon(areas.map((area) => area.geometry.coordinates));
+      const clipped = tasks.map((task) =>
+        intersect(featureCollection<Polygon | MultiPolygon>([task, aoi])),
+      );
+      const clippedTasks = flatten(featureCollection(clipped.filter((task) => task !== null)));
+      if (!clippedTasks.features.length) {
+        toast.error(m.create_generate_upload_invalid());
+        return false;
+      }
+      dispatch(setCreateProjectState({ splitGeojson: clippedTasks, capturedProjectMap: false }));
+      return true;
+    } catch (err: any) {
+      toast.error(err?.message || m.create_aoi_invalid_geojson());
+      return false;
+    }
+  };
+
   return (
     <div className="naxatw-grid naxatw-h-full naxatw-grid-cols-3 naxatw-gap-5">
       <div className="naxatw-col-span-3 md:naxatw-col-span-1">
         <FormControl>
-          <Label required>{m.create_generate_dimension_label()}</Label>
+          <Label>{m.create_generate_dimension_label()}</Label>
           <Input
             placeholder={m.create_generate_dimension_placeholder()}
             type="number"
@@ -85,10 +125,7 @@ export default function GenerateTasks({ formProps }: { formProps: any }) {
             value={Number.isFinite(dimension) ? dimension : ""}
             min={50}
             max={1000}
-            {...register("task_split_dimension", {
-              required: m.common_required(),
-              valueAsNumber: true,
-            })}
+            {...register("task_split_dimension", { valueAsNumber: true })}
             onFocus={() => setError("")}
           />
           {error && <ErrorMessage message={error} />}
@@ -153,6 +190,16 @@ export default function GenerateTasks({ formProps }: { formProps: any }) {
             </ul>
           </div>
         )}
+        <FormControl className="naxatw-mt-6">
+          <Label>{m.create_generate_upload_label()}</Label>
+          <FileUpload
+            name="task_geojson"
+            fileAccept=".geojson"
+            placeholder={m.create_generate_upload_placeholder()}
+            isValid={uploadTasks}
+            {...formProps}
+          />
+        </FormControl>
       </div>
       <div className="naxatw-col-span-3 naxatw-h-[50vh] naxatw-bg-green-50 md:naxatw-col-span-2 md:naxatw-h-full">
         <MapSection />
