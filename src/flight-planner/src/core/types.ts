@@ -4,6 +4,8 @@ export type DroneTypeKey =
   | "DJI_MINI_4_PRO"
   | "DJI_AIR_3"
   | "DJI_MINI_5_PRO"
+  | "DJI_MAVIC_3T"
+  | "DJI_MAVIC_3TA"
   | "POTENSIC_ATOM_1"
   | "POTENSIC_ATOM_2";
 
@@ -20,6 +22,8 @@ export interface WaypointProperties {
   gimbal_angle: string;
   speed?: number;
   altitude?: number;
+  /** Metres between photos, for drones that shoot by distance. */
+  photo_spacing?: number;
 }
 
 export interface WaypointFeature {

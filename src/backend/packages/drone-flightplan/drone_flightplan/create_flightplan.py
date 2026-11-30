@@ -129,7 +129,7 @@ def write_flightplan_file(
     output_format = DRONE_PARAMS[drone_type].get("OUTPUT_FORMAT")
 
     if output_format == "DJI_WMPL":
-        outpath = create_wpml(placemarks, outfile)
+        outpath = create_wpml(placemarks, outfile, drone_type, flight_mode)
     elif output_format == "POTENSIC_SQLITE":
         outpath = create_potensic_sqlite(placemarks, outfile)
     elif output_format == "POTENSIC_JSON":

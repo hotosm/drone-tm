@@ -13,6 +13,13 @@ class FlightMode(Enum):
     WAYPOINTS = "waypoints"
 
 
+class DjiApp(Enum):
+    """The DJI app a plan is flown with."""
+
+    FLY = "DJI Fly"
+    PILOT_2 = "DJI Pilot 2"
+
+
 class RCLostOptions(Enum):
     """Enum for RCLost options."""
 

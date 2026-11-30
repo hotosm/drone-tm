@@ -20,8 +20,11 @@ from app.arq.tasks import (
 )
 from app.config import settings
 from app.db.database import get_db_connection_pool
+from app.db.enums import UserRole
 from app.images import image_classification
 from app.s3 import add_obj_to_bucket, delete_objects_by_prefix
+from app.users.user_deps import login_dependency
+from app.users.user_schemas import AuthUser
 from arq.jobs import JobStatus
 
 # ─── Shared helpers ──────────────────────────────────────────────────────────
@@ -1366,3 +1369,41 @@ async def test_task_imagery_summary(client, db, auth_user, create_test_project):
     assert body[0]["total_images"] == 2
     assert body[0]["assigned_images"] == 1
     assert body[0]["rejected_images"] == 1
+
+
+@pytest.mark.asyncio
+async def test_flight_conditions_suggestion_is_404_for_non_thermal_projects(
+    client, create_test_project
+):
+    url = (
+        f"/api/projects/{create_test_project}/tasks/{uuid.uuid4()}"
+        "/flight-conditions/suggestion/"
+    )
+
+    response = await client.get(url)
+
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_flight_conditions_suggestion_forbidden_for_other_users(
+    app, client, create_test_project
+):
+    """Only the project creator or a superuser sets the thermal calibration inputs."""
+    other_user = AuthUser(
+        id="999000111222333444",
+        email="someone.else@hotosm.org",
+        name="someone else",
+        profile_img="",
+        role=UserRole.DRONE_PILOT.name,
+        is_superuser=False,
+    )
+    app.dependency_overrides[login_dependency] = lambda: other_user
+    url = (
+        f"/api/projects/{create_test_project}/tasks/{uuid.uuid4()}"
+        "/flight-conditions/suggestion/"
+    )
+
+    response = await client.get(url)
+
+    assert response.status_code == 403

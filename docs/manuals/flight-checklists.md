@@ -31,6 +31,8 @@ from your flight, check the following:
       anything overhead? Might the conditions here change over time
       (e.g. a car might be present when the drone returns).
 - [ ] Try to wear a high-visibility safety vest while flying.
+- [ ] Carry permission letters, ID, a first aid kit, water and emergency
+      contacts.
 - [ ] Check the ground on which you place the drone. Is it level? Are there
       nearby obstacles it could collide with easily? It's good to clear away
       debris and vegetation where possible.
@@ -202,6 +204,9 @@ elevate, yaw, pitch, and roll to ensure that the UA is responding correctly.
 - [ ] Remove drone battery
 - [ ] Inspect physical condition of drone
 - [ ] Check images on SD card, and that they were captured at 1x
+- [ ] Record any warnings, errors or incidents
+- [ ] Back up the images, and check the photo count matches the SD card,
+      before formatting it
 - [ ] Upload images to DroneTM
 - [ ] Initiate image processing
 
@@ -216,3 +221,5 @@ additional checks of the battery and motor.
       signs of cracks, chipping, deformities, or any other damage.
 - [ ] Batteries and UA battery port: Ensure that the battery is not bloated.
 - [ ] Motors: Ensure that the motors are warm to touch, and not hot.
+- [ ] Batteries: Let batteries cool before charging, and set aside any that
+      are damaged or bloated.

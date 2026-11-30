@@ -13,13 +13,15 @@ import {
   getProjectCoverage,
   TaskImagerySummary,
   ProjectCoverage,
+  ThermalFlightConditions,
 } from "@Services/classification";
-import { formatString, buildDownloadUrl } from "@Utils/index";
+import { formatString, buildDownloadUrl, isThermalOutput } from "@Utils/index";
 import { Button } from "@Components/RadixComponents/Button";
 import Icon from "@Components/common/Icon";
 import { toggleModal } from "@Store/actions/common";
 import { setProjectState } from "@Store/actions/project";
 import { m } from "@/paraglide/messages";
+import FlightConditions from "./FlightConditions";
 
 // Lazy-loaded so the ~150KB OpenLayers chunk only ships when a user
 // actually clicks View on a finished task.
@@ -48,6 +50,7 @@ type ProcessingDialogTask = {
 
 type ProcessingDialogProjectDetail = {
   total_task_count?: number;
+  final_output?: string[];
   has_gcp?: boolean;
   image_processing_status?: string;
   orthophoto_url?: string | null;
@@ -69,6 +72,12 @@ const ProcessingStatusDialog = () => {
 
   const [selectedTasks, setSelectedTasks] = useState<Set<string>>(new Set());
   const [processingTasks, setProcessingTasks] = useState<Set<string>>(new Set());
+  // Thermal tasks are processed one at a time, after confirming their flight conditions.
+  const [conditionsTask, setConditionsTask] = useState<{
+    taskId: string;
+    label: string;
+    odmUrl?: string;
+  } | null>(null);
   // Tasks whose transfer-resume request is in flight; drives a brief spinner.
   const [transferringTasks, setTransferringTasks] = useState<Set<string>>(new Set());
   // When non-null, render the OL COG viewer overlay for this task's
@@ -86,6 +95,7 @@ const ProcessingStatusDialog = () => {
   };
   const projectId = (projectDetail as any)?.id || projectRouteId;
   const isProjectProcessing = projectDetail?.image_processing_status === "PROCESSING";
+  const isThermal = isThermalOutput(projectDetail?.final_output);
   const {
     data: allTaskAssets,
     refetch: refetchAllTaskAssets,
@@ -142,8 +152,15 @@ const ProcessingStatusDialog = () => {
   }, [taskSummary]);
 
   const { mutateAsync: processTask } = useMutation({
-    mutationFn: ({ taskId, odmUrl }: { taskId: string; odmUrl?: string }) =>
-      postProcessImagery(projectId, taskId, odmUrl),
+    mutationFn: ({
+      taskId,
+      odmUrl,
+      flightConditions,
+    }: {
+      taskId: string;
+      odmUrl?: string;
+      flightConditions?: ThermalFlightConditions;
+    }) => postProcessImagery(projectId, taskId, odmUrl, flightConditions),
   });
 
   const { mutate: startAllImageProcessing, isPending: isProcessingAll } = useMutation({
@@ -215,10 +232,10 @@ const ProcessingStatusDialog = () => {
   }, [selectedTasks, processTask, queryClient, projectId]);
 
   const handleProcessSingle = useCallback(
-    async (taskId: string, odmUrl?: string) => {
+    async (taskId: string, odmUrl?: string, flightConditions?: ThermalFlightConditions) => {
       setProcessingTasks((prev) => new Set(prev).add(taskId));
       try {
-        await processTask({ taskId, odmUrl });
+        await processTask({ taskId, odmUrl, flightConditions });
         toast.success(m.processing_dialog_task_processing_started());
         queryClient.invalidateQueries({
           queryKey: ["all-task-assets-info", projectId],
@@ -558,6 +575,9 @@ const ProcessingStatusDialog = () => {
   const isFinalProcessingRunning = isProjectProcessing || isProcessingAll;
 
   const finalProcessingDisabledReason = useMemo(() => {
+    if (isThermal) {
+      return m.processing_dialog_thermal_per_task();
+    }
     if (isFinalProcessingRunning) {
       return m.processing_dialog_already_in_progress();
     }
@@ -568,7 +588,7 @@ const ProcessingStatusDialog = () => {
       return m.processing_dialog_no_imagery_available();
     }
     return "";
-  }, [isFinalProcessingRunning, totalTaskCount, totalProcessable]);
+  }, [isThermal, isFinalProcessingRunning, totalTaskCount, totalProcessable]);
 
   const hasSavedGcp = Boolean(projectDetail?.has_gcp);
 
@@ -595,6 +615,20 @@ const ProcessingStatusDialog = () => {
           </a>
         </div>
 
+        {conditionsTask && (
+          <FlightConditions
+            key={conditionsTask.taskId}
+            projectId={projectId}
+            taskId={conditionsTask.taskId}
+            taskLabel={conditionsTask.label}
+            onCancel={() => setConditionsTask(null)}
+            onSubmit={(flightConditions) => {
+              setConditionsTask(null);
+              handleProcessSingle(conditionsTask.taskId, conditionsTask.odmUrl, flightConditions);
+            }}
+          />
+        )}
+
         {/* Task table */}
         <div className="naxatw-max-h-[300px] naxatw-overflow-y-auto naxatw-rounded naxatw-border naxatw-border-gray-200">
           <table className="naxatw-w-full naxatw-text-sm">
@@ -607,7 +641,7 @@ const ProcessingStatusDialog = () => {
                       processableTasks.length > 0 && selectedTasks.size === processableTasks.length
                     }
                     onChange={toggleSelectAll}
-                    disabled={processableTasks.length === 0}
+                    disabled={isThermal || processableTasks.length === 0}
                     className="naxatw-cursor-pointer"
                   />
                 </th>
@@ -656,7 +690,7 @@ const ProcessingStatusDialog = () => {
                         type="checkbox"
                         checked={selectedTasks.has(task.task_id)}
                         onChange={() => toggleTaskSelection(task.task_id)}
-                        disabled={!canProcess}
+                        disabled={isThermal || !canProcess}
                         className="naxatw-cursor-pointer disabled:naxatw-cursor-not-allowed disabled:naxatw-opacity-50"
                       />
                     </td>
@@ -728,7 +762,8 @@ const ProcessingStatusDialog = () => {
                         <div className="naxatw-flex naxatw-justify-end naxatw-gap-2">
                           {task.state === "IMAGE_PROCESSING_FINISHED" && task.assets_url ? (
                             <>
-                              {task.orthophoto_url ? (
+                              {/* Thermal orthos are single-band °C, which the viewer can't colour yet */}
+                              {task.orthophoto_url && !isThermal ? (
                                 <button
                                   type="button"
                                   title={m.processing_dialog_view_orthophoto_title()}
@@ -788,15 +823,24 @@ const ProcessingStatusDialog = () => {
                                 ) {
                                   return;
                                 }
+                                let odmUrl: string | undefined;
                                 if (e.ctrlKey || e.metaKey) {
-                                  const odmUrl = window.prompt(
+                                  const customUrl = window.prompt(
                                     m.processing_dialog_scaleodm_prompt(),
                                   );
-                                  if (odmUrl !== null) {
-                                    handleProcessSingle(task.task_id, odmUrl || undefined);
-                                  }
+                                  if (customUrl === null) return;
+                                  odmUrl = customUrl || undefined;
+                                }
+                                if (isThermal) {
+                                  setConditionsTask({
+                                    taskId: task.task_id,
+                                    label: m.processing_dialog_task_row_label({
+                                      index: task.task_index ?? index + 1,
+                                    }),
+                                    odmUrl,
+                                  });
                                 } else {
-                                  handleProcessSingle(task.task_id);
+                                  handleProcessSingle(task.task_id, odmUrl);
                                 }
                               }}
                             >

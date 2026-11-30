@@ -6,6 +6,8 @@ Which app you use to fly a DroneTM flightplan depends on your controller:
   [DJI Fly](./dji-fly.md). Litchi is not supported on these controllers.
 - **RC-N1 / RC-N2 (uses your own phone as the screen):** you can choose
   between [DJI Fly](./dji-fly.md) and [Litchi](./litchi.md).
+- **DJI RC Pro Enterprise (e.g. Mavic 3T / 3T Advanced):** use
+  [DJI Pilot 2](./dji-pilot-2.md). You can import your flight plan directly.
 
 If you are unsure, use DJI Fly.
 

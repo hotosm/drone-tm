@@ -2,6 +2,9 @@
 
 .import "drone_specs.js" as Specs
 
+// Field-tested DJI Pilot 2 mapping speed, in m/s
+var PILOT_2_GROUND_SPEED = 7.0;
+
 // Calculate adjusted battery life based on ground speed using simplified power model
 // P_total = P_hover + k * v^2
 // Assumes P_hover is 2/3 of total power at test speed (2:1 hover-to-drag ratio)
@@ -46,15 +49,17 @@ function calculateParameters(forwardOverlap, sideOverlap, agl, gsd, imageInterva
     var groundSpeed = forwardSpacing / imageInterval;
 
     // Cap ground speed per drone type
-    if (groundSpeed > 12 &&
-        (droneType === Specs.DroneType.DJI_MINI_5_PRO ||
-         droneType === Specs.DroneType.DJI_MINI_4_PRO ||
-         droneType === Specs.DroneType.DJI_AIR_3)) {
-        groundSpeed = 11.5;
+    if (droneType === Specs.DroneType.DJI_MINI_5_PRO ||
+        droneType === Specs.DroneType.DJI_MINI_4_PRO ||
+        droneType === Specs.DroneType.DJI_AIR_3) {
+        groundSpeed = Math.min(groundSpeed, 11.5);
     } else if (droneType === Specs.DroneType.POTENSIC_ATOM_1) {
-        groundSpeed = 8.0;
-    } else if (groundSpeed > 12) {
-        groundSpeed = 11.5;
+        groundSpeed = Math.min(groundSpeed, 8.0);
+    } else if (Specs.PILOT_2_DRONES.indexOf(droneType) !== -1) {
+        // Shoots by distance, so the photo timer doesn't limit speed
+        groundSpeed = PILOT_2_GROUND_SPEED;
+    } else {
+        groundSpeed = Math.min(groundSpeed, 11.5);
     }
 
     var adjustedBattery = calculateAdjustedBatteryLife(droneType, groundSpeed);

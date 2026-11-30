@@ -8,7 +8,9 @@ import {
   ingestExistingUploads,
   getProjectStatus,
   resetStaleClassification,
+  getFlightConditionsSuggestion,
   BatchStatusSummary,
+  FlightConditionsSuggestion,
 } from "@Services/classification";
 
 export interface ProjectUser {
@@ -126,6 +128,12 @@ export const useGetProjectStatusQuery = (
     ...queryOptions,
   });
 };
+
+export const useGetFlightConditionsSuggestionQuery = (projectId: string, taskId: string) =>
+  useQuery<FlightConditionsSuggestion>({
+    queryKey: ["flight-conditions-suggestion", projectId, taskId],
+    queryFn: () => getFlightConditionsSuggestion(projectId, taskId),
+  });
 
 export const useResetStaleClassificationMutation = (
   mutationOptions?: UseMutationOptions<

@@ -1,6 +1,8 @@
 import argparse
 from enum import Enum
 
+from drone_flightplan.enums import DjiApp
+
 
 class StrEnum(str, Enum):
     """Wrapper for string enums, until Python 3.11 upgrade."""
@@ -10,6 +12,8 @@ class DroneType(StrEnum):
     DJI_MINI_4_PRO = "DJI_MINI_4_PRO"
     DJI_AIR_3 = "DJI_AIR_3"
     DJI_MINI_5_PRO = "DJI_MINI_5_PRO"
+    DJI_MAVIC_3T = "DJI_MAVIC_3T"
+    DJI_MAVIC_3TA = "DJI_MAVIC_3TA"
     POTENSIC_ATOM_1 = "POTENSIC_ATOM_1"
     POTENSIC_ATOM_2 = "POTENSIC_ATOM_2"
     QGROUNDCONTROL = "QGROUNDCONTROL"
@@ -51,6 +55,22 @@ DRONE_SPECS = {
         "sensor_width_mm": 12.8,
         "equiv_focal_length_mm": 24,
         "image_width_px": 4032,  # at 12MP
+    },
+    DroneType.DJI_MAVIC_3T: {
+        # Thermal camera: 640x512 px, 12 µm pitch, 9.1 mm focal length
+        "max_battery_life_minutes": {"quoted_value": 45, "tested_value": 28},
+        "sensor_height_mm": 6.144,
+        "sensor_width_mm": 7.68,
+        "equiv_focal_length_mm": 40,
+        "image_width_px": 640,
+    },
+    DroneType.DJI_MAVIC_3TA: {
+        # Thermal camera: 640x512 px, 8 µm pitch, 9.1 mm focal length
+        "max_battery_life_minutes": {"quoted_value": 45, "tested_value": 28},
+        "sensor_height_mm": 4.096,
+        "sensor_width_mm": 5.12,
+        "equiv_focal_length_mm": 60,
+        "image_width_px": 640,
     },
     DroneType.POTENSIC_ATOM_1: {
         # 1/3-inch CMOS
@@ -122,12 +142,20 @@ DRONE_SPECS = {
 #      AGL/GSD = (focal_length_mm * image_width_px) / (sensor_width_mm * 100)
 #   And we use it like so
 #      AGL = GSD_cm_per_px * GSD_TO_AGL_CONST
+#
+# MAX_GROUND_SPEED (m/s) caps the timer-based speed. Pilot 2 drones shoot by
+# distance, so always fly at it. 7.0 and 8.0 are field tested. 11.5 stays
+# under 12 m/s, above which the DJI RC2 resets the speed to 2.5 m/s.
+# DJI_ENUM_VALUES and DJI_LENS_INDEX are only needed for Pilot 2, which checks
+# the exact model on import. Thermal plans shoot only the "ir" lens.
 DRONE_PARAMS = {
     DroneType.DJI_MINI_4_PRO: {
         "VERTICAL_FOV": 0.99,
         "HORIZONTAL_FOV": 1.25,
         "GSD_TO_AGL_CONST": 27.95,
         "OUTPUT_FORMAT": "DJI_WMPL",
+        "MAX_GROUND_SPEED": 11.5,
+        "DJI_APP": DjiApp.FLY,
     },
     # NOTE Mini 4 Pro, Mini 3 Pro, and Air 3 all have same CMOS size
     # and focal length, so have the same stats here
@@ -136,6 +164,8 @@ DRONE_PARAMS = {
         "HORIZONTAL_FOV": 1.25,
         "GSD_TO_AGL_CONST": 27.95,
         "OUTPUT_FORMAT": "DJI_WMPL",
+        "MAX_GROUND_SPEED": 11.5,
+        "DJI_APP": DjiApp.FLY,
     },
     # NOTE the params are basically the same despite 1" CMOS, due to
     # increase in both actual_focal_length_mm and sensor_width_mm
@@ -144,18 +174,43 @@ DRONE_PARAMS = {
         "HORIZONTAL_FOV": 1.25,
         "GSD_TO_AGL_CONST": 27.95,
         "OUTPUT_FORMAT": "DJI_WMPL",
+        "MAX_GROUND_SPEED": 11.5,
+        "DJI_APP": DjiApp.FLY,
+    },
+    DroneType.DJI_MAVIC_3T: {
+        "VERTICAL_FOV": 0.65,
+        "HORIZONTAL_FOV": 0.80,
+        "GSD_TO_AGL_CONST": 7.58,
+        "OUTPUT_FORMAT": "DJI_WMPL",
+        "MAX_GROUND_SPEED": 7.0,
+        "DJI_APP": DjiApp.PILOT_2,
+        # Not yet checked against a Pilot 2 export
+        "DJI_ENUM_VALUES": (77, 1, 67, None),
+        "DJI_LENS_INDEX": "ir",
+    },
+    DroneType.DJI_MAVIC_3TA: {
+        "VERTICAL_FOV": 0.44,
+        "HORIZONTAL_FOV": 0.55,
+        "GSD_TO_AGL_CONST": 11.36,
+        "OUTPUT_FORMAT": "DJI_WMPL",
+        "MAX_GROUND_SPEED": 7.0,
+        "DJI_APP": DjiApp.PILOT_2,
+        "DJI_ENUM_VALUES": (77, 0, 129, 2),
+        "DJI_LENS_INDEX": "ir",
     },
     DroneType.POTENSIC_ATOM_1: {
         "VERTICAL_FOV": 0.93,
         "HORIZONTAL_FOV": 1.17,
         "GSD_TO_AGL_CONST": 34.61,
         "OUTPUT_FORMAT": "POTENSIC_SQLITE",
+        "MAX_GROUND_SPEED": 8.0,
     },
     DroneType.POTENSIC_ATOM_2: {
         "VERTICAL_FOV": 0.93,
         "HORIZONTAL_FOV": 1.17,
         "GSD_TO_AGL_CONST": 34.61,
         "OUTPUT_FORMAT": "POTENSIC_JSON",
+        "MAX_GROUND_SPEED": 11.5,
     },
     # FIXME these params can vary widely. We need a way for user to input
     # FIXME the current values are simply for testing different output formats
@@ -165,14 +220,22 @@ DRONE_PARAMS = {
         "HORIZONTAL_FOV": 1.25,
         "GSD_TO_AGL_CONST": 27.95,
         "OUTPUT_FORMAT": "QGROUNDCONTROL",
+        "MAX_GROUND_SPEED": 11.5,
     },
     DroneType.LITCHI: {
         "VERTICAL_FOV": 0.99,
         "HORIZONTAL_FOV": 1.25,
         "GSD_TO_AGL_CONST": 27.95,
         "OUTPUT_FORMAT": "LITCHI",
+        "MAX_GROUND_SPEED": 11.5,
     },
 }
+
+PILOT_2_DRONES = tuple(
+    drone
+    for drone, params in DRONE_PARAMS.items()
+    if params.get("DJI_APP") == DjiApp.PILOT_2
+)
 
 # Mapping and keeping track of known FC codes / camera identifiers to drone types
 CAMERA_MODEL_ALIASES = {

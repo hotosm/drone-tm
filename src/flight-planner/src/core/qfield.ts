@@ -29,7 +29,7 @@ export const generate = core.generate as (
 
 export const applyTerrainFollowing = core.applyTerrainFollowing as (
   geojson: WaypointCollection,
-  parameters: FlightParameters,
+  parameters: Pick<FlightParameters, "ground_speed" | "altitude_above_ground_level">,
   flightMode: FlightModeKey,
   takeoffElevation: number | null,
   threshold?: number,
@@ -72,9 +72,21 @@ export const DRONE_SPECS = specs.DRONE_SPECS as Record<DroneTypeKey, DroneSpec>;
 export const createWpml = dji.createWpml as (
   placemarks: WaypointCollection,
   globalHeight?: number,
+  droneType?: DroneTypeKey,
+  flightMode?: FlightModeKey,
 ) => string;
 
-export const createKmz = kmz.createKmz as (wpmlXml: string) => ArrayBuffer;
+export const createTemplateKml = dji.createTemplateKml as (
+  placemarks: WaypointCollection,
+  globalHeight?: number,
+  droneType?: DroneTypeKey,
+  flightMode?: FlightModeKey,
+) => string | null;
+
+export const createKmz = kmz.createKmz as (
+  wpmlXml: string,
+  templateKml?: string | null,
+) => ArrayBuffer;
 
 export const createPotensicZip = potensic.createPotensicZip as (
   featcol: WaypointCollection,
@@ -101,6 +113,8 @@ export const DRONE_CHOICES: Array<{ value: DroneTypeKey; label: string }> = [
   { value: "DJI_MINI_4_PRO", label: "DJI Mini 4 Pro" },
   { value: "DJI_AIR_3", label: "DJI Air 3" },
   { value: "DJI_MINI_5_PRO", label: "DJI Mini 5 Pro" },
+  { value: "DJI_MAVIC_3T", label: "DJI Mavic 3T" },
+  { value: "DJI_MAVIC_3TA", label: "DJI Mavic 3T Advanced" },
   { value: "POTENSIC_ATOM_2", label: "Potensic Atom 2" },
 ];
 

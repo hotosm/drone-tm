@@ -29,7 +29,7 @@ from drone_flightplan import (
     create_waypoint,
     write_flightplan_file,
 )
-from drone_flightplan.drone_type import DroneType
+from drone_flightplan.drone_type import DRONE_PARAMS, DroneType
 from drone_flightplan.enums import FlightMode, GimbalAngle
 from drone_flightplan.output.dji import create_wpml
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -341,14 +341,22 @@ async def generate_wmpl_kmz(
 
 @router.post("/{task_id}/generate-kmz/")
 async def generate_kmz_with_placemarks(
-    task_id: uuid.UUID, data: waypoint_schemas.PlacemarksFeature
+    task_id: uuid.UUID,
+    data: waypoint_schemas.PlacemarksFeature,
+    drone_type: DroneType = DroneType.DJI_MINI_4_PRO,
 ):
+    if DRONE_PARAMS[drone_type]["OUTPUT_FORMAT"] != "DJI_WMPL":
+        raise HTTPException(
+            status_code=HTTPStatus.BAD_REQUEST,
+            detail=f"{drone_type} does not use DJI KMZ flightplans",
+        )
+
     # Removed again by the response background task, once sent
     temp_dir = tempfile.mkdtemp(prefix="flightplan_")
     try:
         outfile = os.path.join(temp_dir, f"{task_id}_flight_plan.kmz")
 
-        kmz_file = create_wpml(data.model_dump(), outfile)
+        kmz_file = create_wpml(data.model_dump(), outfile, drone_type)
         if not os.path.exists(kmz_file):
             raise HTTPException(status_code=500, detail="Failed to generate KMZ file.")
         return FileResponse(

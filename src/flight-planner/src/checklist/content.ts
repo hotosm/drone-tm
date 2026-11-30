@@ -1,5 +1,6 @@
 import type { OutputFormat } from "../core/qfield";
-import type { FlightModeKey } from "../core/types";
+import { THERMAL_DRONES } from "../core/params";
+import type { DroneTypeKey, FlightModeKey } from "../core/types";
 import { BEST_LIGHT_END_HOUR, BEST_LIGHT_START_HOUR, WIND_LIMIT_KMH } from "../core/weather";
 
 export type Severity = "stop" | "advise";
@@ -8,6 +9,8 @@ export type StageKey = "depart" | "site" | "next";
 /** Limits an entry to one drone family, for settings that differ between apps. */
 export interface DroneSpecific {
   only?: OutputFormat;
+  /** Limits an entry to some drone models. */
+  drones?: DroneTypeKey[];
 }
 
 export interface ChecklistItem extends DroneSpecific {
@@ -92,6 +95,15 @@ export const STAGES: ChecklistStage[] = [
             severity: "advise",
             why: "When the sun is high, there are fewer shadows in the photos.",
           },
+          {
+            id: "thermal-session",
+            label: "Flight is inside its session window: pre-dawn, solar noon or post-sunset",
+            severity: "advise",
+            why:
+              "Surface temperatures change fast around sunrise and sunset. Avoid the hour " +
+              "right after sunset, and fly each time of day as its own project.",
+            drones: THERMAL_DRONES,
+          },
           { id: "takeoff-spots", label: "Takeoff locations chosen", severity: "stop" },
           { id: "firmware", label: "Drone firmware and apps updated", severity: "stop" },
           {
@@ -103,6 +115,17 @@ export const STAGES: ChecklistStage[] = [
           },
           { id: "batteries", label: "All batteries charged, including spares", severity: "stop" },
           { id: "sd-card", label: "SD card tested", severity: "stop" },
+          {
+            id: "documents",
+            label: "Permission letters and ID packed",
+            severity: "stop",
+            why: "Police or community leaders may ask to see them.",
+          },
+          {
+            id: "safety-kit",
+            label: "First aid kit, water and emergency contacts packed",
+            severity: "stop",
+          },
         ],
       },
     ],
@@ -175,6 +198,20 @@ export const STAGES: ChecklistStage[] = [
           { id: "aspect", label: "Photo aspect ratio is 4:3", severity: "stop" },
           { id: "resolution", label: "Photo resolution is 12 MP", severity: "stop", only: "dji" },
           {
+            id: "thermal-gain",
+            label: "Thermal camera is in High Gain mode",
+            severity: "advise",
+            why: "High Gain measures temperature more precisely.",
+            drones: THERMAL_DRONES,
+          },
+          {
+            id: "thermal-rjpeg",
+            label: "Thermal photos are saved as R-JPEG",
+            severity: "stop",
+            why: "Only R-JPEG photos hold the temperature of each pixel.",
+            drones: THERMAL_DRONES,
+          },
+          {
             id: "avoidance",
             label: "Obstacle avoidance is set to Bypass",
             severity: "stop",
@@ -243,6 +280,13 @@ export const STAGES: ChecklistStage[] = [
               "moves the whole flight up or down by the difference.",
           },
           { id: "level", label: "Drone is on flat ground", severity: "stop" },
+          {
+            id: "thermal-ffc",
+            label: "Thermal camera calibrated (manual FFC) just before takeoff",
+            severity: "advise",
+            why: "Flat field calibration (FFC) removes the drift that builds up while the camera warms up.",
+            drones: THERMAL_DRONES,
+          },
           { id: "facing", label: "Drone is facing away from you", severity: "stop" },
           { id: "observer", label: "Observer is ready", severity: "stop" },
         ],
@@ -274,12 +318,8 @@ export const IN_FLIGHT = { title: "During the flight", hint: "Read this before t
 /** In the order they happen. */
 export const IN_FLIGHT_STEPS: ReferenceLine[] = [
   { text: 'After takeoff, wait for the "Home point updated" message' },
-  { text: "Set the photo mode to Timed Shot, 2 seconds", only: "dji", mode: "waylines" },
-  {
-    text: "Start taking photos at the first waypoint, and stop at the last",
-    only: "dji",
-    mode: "waylines",
-  },
+  { text: "Set the photo mode to Timed Shot, 2 seconds", mode: "waylines" },
+  { text: "Start taking photos at the first waypoint, and stop at the last", mode: "waylines" },
   { text: "Photos are taken automatically at each waypoint", mode: "waypoints" },
   { text: "Keep the drone in sight at all times" },
   { text: "Watch the battery level, altitude, error messages and zoom (1x)" },

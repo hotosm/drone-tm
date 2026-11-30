@@ -227,7 +227,7 @@ QfDialog {
       ComboBox {
         id: droneTypeCombo
         Layout.fillWidth: true
-        model: ["DJI Mini 4 Pro", "DJI Air 3", "DJI Mini 5 Pro", "Potensic Atom 1", "Potensic Atom 2"]
+        model: ["DJI Mini 4 Pro", "DJI Air 3", "DJI Mini 5 Pro", "Potensic Atom 1", "Potensic Atom 2", "DJI Mavic 3T", "DJI Mavic 3T Advanced"]
         currentIndex: flightplanDialog.droneTypeIndex
         onCurrentIndexChanged: flightplanDialog.droneTypeIndex = currentIndex
       }
@@ -340,7 +340,7 @@ QfDialog {
         enabled: taskCombo.currentIndex >= 0 && taskCombo.count > 0
 
         onClicked: {
-          var droneTypes = ["DJI_MINI_4_PRO", "DJI_AIR_3", "DJI_MINI_5_PRO", "POTENSIC_ATOM_1", "POTENSIC_ATOM_2"];
+          var droneTypes = ["DJI_MINI_4_PRO", "DJI_AIR_3", "DJI_MINI_5_PRO", "POTENSIC_ATOM_1", "POTENSIC_ATOM_2", "DJI_MAVIC_3T", "DJI_MAVIC_3TA"];
           var gimbalAngles = ["-80", "-90", "-45"];
 
           // Flight mode depends on DEM selection

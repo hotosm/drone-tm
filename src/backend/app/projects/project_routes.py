@@ -15,9 +15,11 @@ from app.db.enums import (
     OAMUploadStatus,
     ProjectCompletionStatus,
     RegulatorApprovalStatus,
+    is_thermal,
 )
 from app.dem.glo30 import enqueue_glo30_dem_download, snap_bbox
 from app.images.image_classification import ImageClassifier
+from app.images.image_schemas import ThermalFlightConditions
 from app.jaxa.upload_dem import enqueue_dem_download
 from app.projects import oam, project_deps, project_logic, project_schemas
 from app.projects.project_deps import normalize_aoi
@@ -50,6 +52,7 @@ from app.utils import (
     send_project_approval_email_to_regulator,
 )
 from arq import ArqRedis
+from drone_flightplan.drone_type import DroneType
 from fastapi import (
     APIRouter,
     BackgroundTasks,
@@ -281,6 +284,8 @@ async def flightplanner_params(
     # Ignore unsupported gimbal angles.
     if gimbal_angle in {"-80", "-90", "-45"}:
         params["gimbalAngle"] = gimbal_angle
+    if is_thermal(project.final_output):
+        params["droneType"] = DroneType.DJI_MAVIC_3TA.value
 
     if task_id:
         takeoff = await task_logic.get_take_off_point_from_db(db, project.id, task_id)
@@ -685,8 +690,14 @@ async def process_imagery(
     db: Annotated[Connection, Depends(database.get_db)],
     redis_pool: ArqRedis = Depends(get_redis_pool),
     odm_url: str | None = Query(None, description="Custom ScaleODM server URL"),
+    flight_conditions: ThermalFlightConditions | None = None,
 ):
-    """Start a queued task to process drone imagery."""
+    """Start a queued task to process drone imagery.
+
+    Thermal tasks need the flight conditions, which only the project creator sets.
+    """
+    if is_thermal(project.final_output):
+        await check_thermal_processing(project, user_data, flight_conditions)
     pending_transfer_count = await ImageClassifier.get_task_pending_transfer_count(
         db, project.id, task_id
     )
@@ -706,10 +717,28 @@ async def process_imagery(
         task_id,
         user_id,
         odm_url,
+        flight_conditions.model_dump() if flight_conditions else None,
         _queue_name="default_queue",
     )
 
     return {"message": "Processing started", "job_id": job.job_id}
+
+
+async def check_thermal_processing(
+    project: project_schemas.DbProject,
+    user: AuthUser,
+    flight_conditions: ThermalFlightConditions | None,
+) -> None:
+    if not await (IsSuperUser() | IsProjectCreator()).has_permission(user, project):
+        raise HTTPException(
+            status_code=HTTPStatus.FORBIDDEN,
+            detail="Only the project creator can process thermal tasks.",
+        )
+    if flight_conditions is None:
+        raise HTTPException(
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            detail="Thermal tasks need the flight conditions (at least the air temperature).",
+        )
 
 
 @router.post("/retry_transfer/{project_id}/{task_id}/", tags=["Image Processing"])
@@ -774,6 +803,14 @@ async def process_all_imagery(
     (via POST /gcp/save/), it will be automatically included.
     """
     user_id = user_data.id
+
+    # Each thermal task is its own map; flights from different drones and times
+    # are not merged into one project-wide orthophoto.
+    if is_thermal(project.final_output):
+        raise HTTPException(
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            detail="Thermal projects are processed task by task. Process individual tasks instead.",
+        )
 
     if project.image_processing_status == "PROCESSING":
         raise HTTPException(

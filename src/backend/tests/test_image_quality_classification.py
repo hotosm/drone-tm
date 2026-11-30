@@ -393,15 +393,66 @@ async def test_digital_zoom_rejected_and_1x_accepted(
         reason = result.get("reason") or ""
         if case["rejected"]:
             assert result["status"].value == "rejected", case["name"]
-            assert "Digital zoom" in reason, case["name"]
+            assert "zoomed in" in reason, case["name"]
         else:
             # Later checks may fail because this test does not provide image bytes.
-            assert "Digital zoom" not in reason, case["name"]
+            assert "zoomed in" not in reason, case["name"]
 
 
 def test_digital_zoom_threshold_is_1_05x():
     # The threshold is inclusive.
     assert QualityThresholds().max_digital_zoom_ratio == 1.05
+
+
+@pytest.mark.asyncio
+async def test_thermal_projects_keep_night_thermal_photos_only(
+    db, create_test_project, auth_user
+):
+    """Night thermal photos skip the sun check; visible photos are rejected."""
+    project_id = uuid.UUID(create_test_project)
+    # 14:00 UTC is 22:00 in Bali, so an RGB project would reject both for low sun.
+    exif_data = json.dumps({"GPSDateTime": "2025:10:02 14:00:00Z"})
+    image_ids = {}
+    async with db.cursor() as cur:
+        for filename in ["DJI_0001_T.JPG", "DJI_0001_W.JPG"]:
+            await cur.execute(
+                """
+                INSERT INTO project_images (
+                    project_id, filename, s3_key, hash_md5, batch_id, location,
+                    uploaded_by, status, uploaded_at, exif
+                )
+                VALUES (
+                    %(project_id)s, %(filename)s, %(s3_key)s, %(hash_md5)s,
+                    %(batch_id)s, ST_SetSRID(ST_MakePoint(115.5, -8.3), 4326),
+                    %(uploaded_by)s, 'staged', %(uploaded_at)s, %(exif)s
+                )
+                RETURNING id
+                """,
+                {
+                    "project_id": str(project_id),
+                    "filename": filename,
+                    "s3_key": f"dtm-data/projects/{project_id}/user-uploads/{filename}",
+                    "hash_md5": hashlib.md5(filename.encode("utf-8")).hexdigest(),
+                    "batch_id": str(uuid.uuid4()),
+                    "uploaded_by": auth_user.id,
+                    "uploaded_at": datetime.now(timezone.utc),
+                    "exif": exif_data,
+                },
+            )
+            image_ids[filename] = (await cur.fetchone())[0]
+    await db.commit()
+
+    thermal = await ImageClassifier.classify_single_image(
+        db, image_ids["DJI_0001_T.JPG"], project_id, is_thermal=True
+    )
+    visible = await ImageClassifier.classify_single_image(
+        db, image_ids["DJI_0001_W.JPG"], project_id, is_thermal=True
+    )
+
+    assert thermal["status"] != ImageStatus.REJECTED
+    assert "Sun too low" not in (thermal.get("reason") or "")
+    assert visible["status"] == ImageStatus.REJECTED
+    assert "Not a thermal photo" in visible["reason"]
 
 
 @pytest.mark.asyncio

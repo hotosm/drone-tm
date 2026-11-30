@@ -292,7 +292,7 @@ Item {
         ComboBox {
           id: droneTypeCombo
           Layout.fillWidth: true
-          model: ["DJI Mini 4 Pro", "DJI Air 3", "DJI Mini 5 Pro", "Potensic Atom 1", "Potensic Atom 2"]
+          model: ["DJI Mini 4 Pro", "DJI Air 3", "DJI Mini 5 Pro", "Potensic Atom 1", "Potensic Atom 2", "DJI Mavic 3T", "DJI Mavic 3T Advanced"]
           currentIndex: flightplanDialog.droneTypeIndex
           onCurrentIndexChanged: flightplanDialog.droneTypeIndex = currentIndex
         }
@@ -403,7 +403,7 @@ Item {
           enabled: taskCombo.currentIndex >= 0 && taskCombo.count > 0
 
           onClicked: {
-            var droneTypes = ["DJI_MINI_4_PRO", "DJI_AIR_3", "DJI_MINI_5_PRO", "POTENSIC_ATOM_1", "POTENSIC_ATOM_2"];
+            var droneTypes = ["DJI_MINI_4_PRO", "DJI_AIR_3", "DJI_MINI_5_PRO", "POTENSIC_ATOM_1", "POTENSIC_ATOM_2", "DJI_MAVIC_3T", "DJI_MAVIC_3TA"];
             var gimbalAngles = ["-80", "-90", "-45"];
 
             var hasDem = demLayerCombo.currentIndex > 0;
@@ -1084,25 +1084,26 @@ Item {
       var djiDir = qgisProject.homePath + '/flightplans_dji'
       platformUtilities.createDir(qgisProject.homePath, 'flightplans_dji')
       log("Saving DJI files to " + djiDir)
-      _outputDji(placemarks, filename, djiDir, geojsonPath, geojsonOk, taskId)
+      _outputDji(placemarks, filename, djiDir, geojsonPath, geojsonOk, taskId, droneType, config.flightMode)
     }
   }
 
-  function _outputDji(placemarks, filename, outputDir, geojsonPath, geojsonOk, taskId) {
+  function _outputDji(placemarks, filename, outputDir, geojsonPath, geojsonOk, taskId, droneType, flightMode) {
     var globalHeight = 100
     if (placemarks.features.length > 0) {
       var firstCoords = placemarks.features[0].geometry.coordinates
       if (firstCoords.length > 2) globalHeight = firstCoords[2]
     }
 
-    var wpmlXml = DjiOutput.createWpml(placemarks, globalHeight)
+    var wpmlXml = DjiOutput.createWpml(placemarks, globalHeight, droneType, flightMode)
     var wpmlPath = outputDir + '/' + filename + '.wpml'
     var kmzPath  = outputDir + '/' + filename + '.kmz'
 
     var wpmlOk = saveTextFile(wpmlPath, wpmlXml)
 
     try {
-      var kmzData = Kmz.createKmz(wpmlXml)
+      var templateKml = DjiOutput.createTemplateKml(placemarks, globalHeight, droneType, flightMode)
+      var kmzData = Kmz.createKmz(wpmlXml, templateKml)
       lastKmzData = kmzData
 
       var writeOk = saveBinaryFile(kmzPath, kmzData)

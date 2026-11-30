@@ -19,13 +19,17 @@ from app.db.enums import (
     ImageStatus,
     OAMUploadStatus,
     State,
+    is_thermal,
 )
+from app.images import thermal_conditions
 from app.images.image_classification import ImageClassifier, QualityThresholds
 from app.images.image_processing import (
+    ProcessingMode,
     ScaleOdmSubmitError,
     fetch_scaleodm_task_info,
     submit_scaleodm_task,
 )
+from app.images.image_schemas import ThermalFlightConditions
 from app.projects import project_schemas
 from app.s3 import (
     add_obj_to_bucket,
@@ -478,6 +482,7 @@ async def process_drone_images(
     task_id: uuid.UUID,
     user_id: str,
     odm_url: str | None = None,
+    flight_conditions: dict[str, Any] | None = None,
     **_kwargs: Any,
 ) -> dict[str, Any]:
     """Submit a per-task ScaleODM run.
@@ -545,7 +550,11 @@ async def process_drone_images(
 
             async with conn.cursor(row_factory=dict_row) as cur:
                 await cur.execute(
-                    "SELECT gsd_cm_px FROM projects WHERE id = %(project_id)s",
+                    """
+                    SELECT gsd_cm_px, final_output::text[] AS final_output,
+                        altitude_from_ground
+                    FROM projects WHERE id = %(project_id)s
+                    """,
                     {"project_id": project_id},
                 )
                 proj_row = await cur.fetchone()
@@ -580,6 +589,10 @@ async def process_drone_images(
             options.extend(AERIAL_SFM_OPTIONS)
             options.extend(gps_grid_odm_options())
             options.extend(await boundary_odm_option(conn, project_id, task_id))
+            processing_mode, thermal_options = processing_mode_and_options(
+                proj_row, flight_conditions
+            )
+            options.extend(thermal_options)
             image_count = await count_assigned_images(conn, task_id=task_id)
             log.info(f"Task {task_id}: {image_count} images to process")
 
@@ -594,7 +607,7 @@ async def process_drone_images(
                 write_s3_path=write_s3_path,
                 name=f"DTM-Task-{task_id}",
                 options=options,
-                processing_mode="standard",
+                processing_mode=processing_mode,
                 s3_scan_depth=0,
                 use_default_excludes=True,
                 exclude_paths=["*/thumbs/*"],
@@ -752,6 +765,20 @@ def gps_grid_odm_options() -> list[dict[str, Any]]:
         # camera-specific readout time when known and a 30 ms fallback otherwise.
         {"name": "rolling-shutter", "value": True},
     ]
+
+
+def processing_mode_and_options(
+    project_row: dict[str, Any] | None,
+    flight_conditions: dict[str, Any] | None,
+) -> tuple[ProcessingMode, list[dict[str, Any]]]:
+    """Thermal projects need ScaleODM's thermal mode and their flight conditions."""
+    if not project_row or not is_thermal(project_row["final_output"]):
+        return "standard", []
+    distance_m = thermal_conditions.flight_height_m(
+        project_row["gsd_cm_px"], project_row["altitude_from_ground"]
+    )
+    conditions = ThermalFlightConditions.model_validate(flight_conditions)
+    return "thermal", thermal_conditions.thermal_odm_options(conditions, distance_m)
 
 
 async def count_assigned_images(

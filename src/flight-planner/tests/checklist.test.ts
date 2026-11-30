@@ -46,7 +46,19 @@ describe("checklist content", () => {
     expect(dji).not.toContain("beginner-mode");
   });
 
-  it("only tells DJI pilots flying waylines to start the photos by hand", () => {
+  it.each(["DJI_MAVIC_3T", "DJI_MAVIC_3TA"] as const)(
+    "shows thermal camera checks for the %s only",
+    (drone) => {
+      const items = STAGES.flatMap((stage) => stage.groups.flatMap((group) => group.items));
+      const thermal = ["thermal-session", "thermal-gain", "thermal-rjpeg", "thermal-ffc"];
+      const m3t = visibleItems(items, drone).map((item) => item.id);
+      const mini = visibleItems(items, DJI).map((item) => item.id);
+      expect(m3t).toEqual(expect.arrayContaining([...thermal, "max-altitude", "resolution"]));
+      expect(mini.filter((id) => thermal.includes(id))).toEqual([]);
+    },
+  );
+
+  it("only tells pilots flying waylines to start the photos by hand", () => {
     const steps = (drone: typeof DJI | typeof POTENSIC, mode: "waylines" | "waypoints") =>
       inFlightSteps(drone, mode)
         .map((line) => line.text)
@@ -54,6 +66,7 @@ describe("checklist content", () => {
     expect(steps(DJI, "waylines")).toMatch(/Timed Shot/);
     expect(steps(DJI, "waypoints")).not.toMatch(/Timed Shot/);
     expect(steps(DJI, "waypoints")).toMatch(/automatically/);
+    expect(steps(POTENSIC, "waylines")).toMatch(/Timed Shot/);
     expect(steps(POTENSIC, "waypoints")).not.toMatch(/Timed Shot/);
   });
 

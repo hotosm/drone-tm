@@ -10,10 +10,12 @@ from app.arq.tasks import (
     validate_s3_access,
 )
 from app.db import database
-from app.db.enums import HTTPStatus, State
+from app.db.enums import HTTPStatus, State, is_thermal
+from app.images import thermal_conditions
 from app.images.flight_gap_identification import identify_flight_gaps
 from app.images.image_classification import ImageClassifier
 from app.images.image_logic import get_project_upload_fingerprints
+from app.images.image_schemas import FlightConditionsSuggestion
 from app.projects import project_deps, project_schemas
 from app.users.permissions import IsProjectCreator, IsSuperUser, check_permissions
 from app.users.user_deps import login_required
@@ -474,6 +476,39 @@ async def delete_batch(
             status_code=HTTPStatus.BAD_REQUEST,
             detail=f"Failed to delete batch: {e}",
         )
+
+
+async def get_thermal_project(
+    project: Annotated[
+        project_schemas.DbProject,
+        Depends(
+            check_permissions(
+                IsSuperUser() | IsProjectCreator(),
+                get_obj=project_deps.get_project_by_id,
+            )
+        ),
+    ],
+) -> project_schemas.DbProject:
+    """Flight conditions only apply to thermal projects, and only its creator sets them."""
+    if not is_thermal(project.final_output):
+        raise HTTPException(
+            status_code=HTTPStatus.NOT_FOUND,
+            detail="Flight conditions are only used by thermal projects.",
+        )
+    return project
+
+
+@router.get(
+    "/{project_id}/tasks/{task_id}/flight-conditions/suggestion/",
+    tags=["Image Processing"],
+)
+async def suggest_task_flight_conditions(
+    project: Annotated[project_schemas.DbProject, Depends(get_thermal_project)],
+    task_id: UUID,
+    db: Annotated[Connection, Depends(database.get_db)],
+) -> FlightConditionsSuggestion:
+    """Suggest a thermal task's air conditions from Open-Meteo, empty if unavailable."""
+    return await thermal_conditions.suggest_flight_conditions(db, project.id, task_id)
 
 
 @router.delete("/{project_id}/images/{image_id}/", tags=["Image Classification"])

@@ -54,6 +54,12 @@ function generate(polygonCoords, config) {
     var droneType = config.droneType || Specs.DroneType.DJI_MINI_4_PRO;
     var gimbalAngle = config.gimbalAngle || Specs.GimbalAngle.OFF_NADIR;
     var imageInterval = config.imageInterval || 2;
+    var pilot2 = Specs.PILOT_2_DRONES.indexOf(droneType) !== -1;
+
+    // Pilot 2 maps at nadir
+    if (pilot2) {
+        gimbalAngle = Specs.GimbalAngle.NADIR;
+    }
 
     // If user specifies clockwise rotation, convert to counter-clockwise
     rotationAngle = 360 - rotationAngle;
@@ -78,7 +84,8 @@ function generate(polygonCoords, config) {
     // value. N-S spacing is purely geometric and unaffected, so we get
     // asymmetric coverage. Tighten side_spacing to match if needed.
     // Waypoints mode is untouched (no timer; photos land at the waypoints).
-    if (flightMode === Specs.FlightMode.WAYLINES) {
+    // Pilot 2 drones shoot by distance, so have no timer gap
+    if (flightMode === Specs.FlightMode.WAYLINES && !pilot2) {
         var groundSpeedParam = parameters.ground_speed;
         var forwardPhotoHeight = parameters.forward_photo_height;
         var sidePhotoWidth = parameters.side_photo_width;
@@ -190,6 +197,10 @@ function generate(polygonCoords, config) {
                 gimbal_angle: wp.gimbal_angle
             }
         });
+        if (pilot2) {
+            // Tells the DJI writer to shoot by distance
+            features[wi].properties.photo_spacing = forwardSpacing;
+        }
     }
 
     var geojson = {

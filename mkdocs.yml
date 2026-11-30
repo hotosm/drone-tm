@@ -96,6 +96,7 @@ nav:
               - Overview & Setup: manuals/dji/overview.md
               - Flying with DJI Fly: manuals/dji/dji-fly.md
               - Flying with Litchi: manuals/dji/litchi.md
+              - Flying with DJI Pilot 2: manuals/dji/dji-pilot-2.md
               - Models:
                   - DJI Mini 5 Pro: manuals/dji/models/dji-mini-5-pro.md
           - Flying with Potensic:
@@ -108,6 +109,10 @@ nav:
           - Ground Control Points: manuals/ground-control-points.md
           - Correcting Orthomosaics: manuals/correcting-stitching-orthomosaics.md
       - Building Drones: manuals/custom-drones.md
+  - Field Methodologies:
+      - Scaling Drone Crews: methodologies/scaling-drone-crews.md
+      - GCPs for Community Cadastral: methodologies/gcps-community-cadastral.md
+      - Thermal Mapping: methodologies/thermal-mapping.md
   - Developer Guide:
       - Practices:
           - Dev Practices: https://docs.hotosm.org/dev-practices

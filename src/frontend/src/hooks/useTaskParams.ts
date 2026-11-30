@@ -1,6 +1,7 @@
 import { useParams } from "react-router-dom";
 import { useGetProjectsDetailQuery } from "@Api/projects";
 import { useGetIndividualTaskQuery, useGetTaskByIndexQuery } from "@Api/tasks";
+import { isThermalOutput } from "@Utils/index";
 
 export default function useTaskParams() {
   const { projectId: urlProjectId, taskId: urlTaskId } = useParams();
@@ -35,6 +36,7 @@ export default function useTaskParams() {
   return {
     projectSlug: urlProjectId || "",
     projectName: (projectData as any)?.name || "",
+    isThermal: isThermalOutput((projectData as any)?.final_output),
     taskIndex: taskData?.project_task_index?.toString?.() || urlTaskId || "",
     projectId: resolvedProjectId,
     taskId: taskUuid,

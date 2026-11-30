@@ -115,6 +115,11 @@ To get started with DroneTM:
 |✅| 🖥️ send final imagery to the new OpenAerialMap uploader | [v2026.9.3][15] |
 |✅| 🖥️ access to alternative high quality terrain models such as Copernicus GLO-30 | [v2026.10.0][16] |
 |✅| 📱 plan flights fully offline in a web browser, including terrain following | [v2026.10.0][16] |
+|✅| 📱 interactive flight checklist, with live weather and daylight warnings | [v2026.14.0][17] |
+|✅| 🖥️ skip uploading photos that are already on the platform, saving bandwidth | [v2026.14.0][17] |
+|✅| 📱 check photo coverage of a task after flying, and generate infill flightplans for gaps | [v2026.15.0][18] |
+|✅| 📱 thermal flight plans for the DJI Mavic 3T and Mavic 3T Advanced | [v2026.16.0][19] |
+|✅| 🖥️ thermal imagery processing into temperature maps (°C) | [v2026.16.0][19] |
 |⚙️| 🖥️ process city-scale projects with little or no manual help | |
 |⚙️| 🖥️ clearer error messages, so users can fix failed uploads/processing themselves | |
 |⚙️| 📱 [flight plans working on Potensic Atom 3](https://github.com/hotosm/drone-tm/issues/870) | |
@@ -123,7 +128,6 @@ To get started with DroneTM:
 |⚙️| 📱 send flightplans straight to the drone, instead of copying files by hand | |
 | | 📱 capture of imagery at multiple (configurable) angles from the drone camera | |
 | | 📱 let users edit and split flightplans before flying | |
-| | 🖥️ thermal imagery processing | |
 | | 🖥️ role-based access control for each part of the UI | |
 | | 📱 & 🖥️ real-time notifications for drone flight progress & task status | |
 | | 📱 HOT community mapping drone: cheap, mapping optimized, materials sourced locally | |
@@ -212,3 +216,6 @@ Join us in transforming aerial mapping through community-powered drones and crea
 [14]: https://github.com/hotosm/drone-tm/releases/tag/2026.9.2
 [15]: https://github.com/hotosm/drone-tm/releases/tag/2026.9.3
 [16]: https://github.com/hotosm/drone-tm/releases/tag/2026.10.0
+[17]: https://github.com/hotosm/drone-tm/releases/tag/2026.14.0
+[18]: https://github.com/hotosm/drone-tm/releases/tag/2026.15.0
+[19]: https://github.com/hotosm/drone-tm/releases/tag/2026.16.0

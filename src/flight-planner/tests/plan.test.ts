@@ -180,6 +180,62 @@ describe("buildOutputs", () => {
     expect([...zip.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
   });
 
+  it("shoots a Pilot 2 drone's waylines continuously by distance", () => {
+    const m3ta = params({
+      droneType: "DJI_MAVIC_3TA",
+      terrainFollow: false,
+      useGsd: false,
+      agl: 100,
+    });
+    const result = buildPlan(SMALL, m3ta, null);
+    const wpml = buildOutputs(result, m3ta, meta)[1].data as string;
+    const turnModes = [...wpml.matchAll(/<wpml:waypointTurnMode>(\w+)</g)].map((m) => m[1]);
+
+    expect(wpml).toContain("<wpml:autoFlightSpeed>7</wpml:autoFlightSpeed>");
+    expect(wpml).toContain("<wpml:startActionGroup>");
+    // One start and stop per flight line, so turns aren't shot
+    const lineCount = wpml.match(/startContinuousShooting/g)!.length;
+    expect(lineCount).toBeGreaterThan(1);
+    expect(wpml.match(/stopContinuousShooting/g)).toHaveLength(lineCount);
+    expect(Number(wpml.match(/<wpml:distance>([^<]+)</)![1])).toBeGreaterThan(0);
+    expect(wpml).toContain(
+      `<wpml:actionTriggerParam>${result.parameters.forward_spacing}</wpml:actionTriggerParam>`,
+    );
+    expect(wpml).not.toContain("takePhoto");
+    expect(new Set(turnModes.slice(1, -1))).toEqual(new Set(["coordinateTurn"]));
+    expect([turnModes[0], turnModes.at(-1)]).toEqual([
+      "toPointAndStopWithDiscontinuityCurvature",
+      "toPointAndStopWithDiscontinuityCurvature",
+    ]);
+    expect(new Set(wpml.match(/(?<=<wpml:gimbalPitchRotateAngle>)[^<]+/g))).toEqual(
+      new Set(["-90"]),
+    );
+  });
+
+  it("adds the template.kml Pilot 2 needs to import a KMZ", () => {
+    const m3ta = params({ droneType: "DJI_MAVIC_3TA", terrainFollow: false });
+    const fly = params({ terrainFollow: false });
+    const kmzText = (p: typeof fly) => {
+      const kmz = buildOutputs(buildPlan(SMALL, p, null), p, meta)[0].data as ArrayBuffer;
+      return new TextDecoder().decode(kmz);
+    };
+
+    const pilot2 = kmzText(m3ta);
+    expect(pilot2).toContain("wpmz/template.kml");
+    expect(pilot2).toContain("<wpml:templateType>waypoint</wpml:templateType>");
+    expect(pilot2).toContain("wpmz/waylines.wpml");
+    expect(kmzText(fly)).not.toContain("wpmz/template.kml");
+  });
+
+  it("keeps a DJI Fly drone's waylines on the manual photo timer", () => {
+    const result = buildPlan(SMALL, params({ terrainFollow: false }), null);
+    const wpml = buildOutputs(result, params({ terrainFollow: false }), meta)[1].data as string;
+
+    expect(wpml).toContain("<wpml:autoFlightSpeed>2.5</wpml:autoFlightSpeed>");
+    expect(wpml).not.toContain("ContinuousShooting");
+    expect(wpml).not.toContain("coordinateTurn");
+  });
+
   it("names files after the task when the plan came from a DroneTM handoff", () => {
     const result = buildPlan(SMALL, params({ terrainFollow: false }), null);
     const files = buildOutputs(result, params({ terrainFollow: false }), {

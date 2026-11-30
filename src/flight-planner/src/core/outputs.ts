@@ -2,6 +2,7 @@ import {
   createKmz,
   createPotensicV2IosJson,
   createPotensicZip,
+  createTemplateKml,
   createWpml,
   outputFormatFor,
 } from "./qfield";
@@ -9,6 +10,7 @@ import { binaryEntry, buildBinaryZip, textEntry, type ZipEntry } from "./zip";
 import type { PlanResult } from "./flightplan";
 import type { PlanParams } from "./flightplan";
 import type { PlanMeta } from "./storage";
+import type { FlightParameters } from "./types";
 import { formatArea } from "./aoi";
 import { bboxSizeKm, type Bbox } from "./dem";
 
@@ -41,7 +43,16 @@ export function baseName(meta: PlanMeta): string {
   return `${scope.replace(/[^\w.-]+/g, "_")}_${stamp()}`;
 }
 
-export function buildOutputs(result: PlanResult, params: PlanParams, meta: PlanMeta): OutputFile[] {
+/** Just the parts of a plan needed to export it, so infill flights can use it too. */
+export interface MissionRoute extends Pick<PlanResult, "waypoints" | "flightpath"> {
+  parameters: Pick<FlightParameters, "ground_speed">;
+}
+
+export function buildOutputs(
+  result: MissionRoute,
+  params: Pick<PlanParams, "droneType" | "flightMode">,
+  meta: PlanMeta,
+): OutputFile[] {
   const base = baseName(meta);
   const files: OutputFile[] = [];
 
@@ -74,10 +85,16 @@ export function buildOutputs(result: PlanResult, params: PlanParams, meta: PlanM
   } else {
     const first = result.waypoints.features[0]?.geometry.coordinates;
     const globalHeight = first && first.length > 2 ? (first[2] as number) : 100;
-    const wpml = createWpml(result.waypoints, globalHeight);
+    const wpml = createWpml(result.waypoints, globalHeight, params.droneType, params.flightMode);
+    const template = createTemplateKml(
+      result.waypoints,
+      globalHeight,
+      params.droneType,
+      params.flightMode,
+    );
     files.push({
       name: `${base}.kmz`,
-      data: createKmz(wpml),
+      data: createKmz(wpml, template),
       mime: "application/vnd.google-earth.kmz",
       label: "DJI mission (.kmz)",
       hint: "Copy to the controller, then import it in DJI Fly or Pilot.",

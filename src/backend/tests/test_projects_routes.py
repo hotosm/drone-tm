@@ -7,8 +7,10 @@ from types import SimpleNamespace
 
 import pytest
 from app.arq.tasks import get_redis_pool
-from app.db.enums import State
+from app.db.enums import State, UserRole
 from app.projects import project_deps, project_logic, project_routes, project_schemas
+from app.users.user_deps import login_required
+from app.users.user_schemas import AuthUser
 from fastapi import BackgroundTasks, HTTPException
 from httpx import ASGITransport, AsyncClient
 from loguru import logger as log
@@ -1378,6 +1380,8 @@ async def test_process_imagery_enqueues_when_transfer_complete(
                 uuid.UUID(task_id),
                 auth_user.id,
                 None,
+                # No flight conditions for RGB projects.
+                None,
             ),
             {"_queue_name": "default_queue"},
         )
@@ -1444,6 +1448,92 @@ async def test_process_all_imagery_rejects_project_over_image_limit(
         )
         status = (await cur.fetchone())[0]
     assert status != "PROCESSING"
+
+
+async def _make_thermal(db, project_id):
+    async with db.cursor() as cur:
+        await cur.execute(
+            "UPDATE projects SET final_output = ARRAY['THERMAL_ORTHOPHOTO']::finaloutput[] "
+            "WHERE id = %s",
+            (project_id,),
+        )
+    await db.commit()
+
+
+class _RecordingRedis:
+    def __init__(self):
+        self.jobs = []
+
+    async def enqueue_job(self, *args, **kwargs):
+        self.jobs.append(args)
+        return SimpleNamespace(job_id="job-1")
+
+
+@pytest.mark.asyncio
+async def test_process_thermal_task_requires_flight_conditions(
+    client, app, db, create_test_project
+):
+    project_id = create_test_project
+    await _make_thermal(db, project_id)
+    redis = _RecordingRedis()
+    app.dependency_overrides[get_redis_pool] = lambda: redis
+    url = f"/api/projects/process_imagery/{project_id}/{uuid.uuid4()}/"
+
+    missing = await client.post(url)
+    submitted = await client.post(url, json={"air_temp_c": 24.5})
+
+    assert missing.status_code == 422
+    assert submitted.status_code == 200
+    assert redis.jobs[0][-1] == {
+        "air_temp_c": 24.5,
+        "humidity_pct": None,
+        "reflected_temp_c": None,
+    }
+
+
+@pytest.mark.asyncio
+async def test_process_thermal_task_forbidden_for_other_users(
+    client, app, db, create_test_project
+):
+    project_id = create_test_project
+    await _make_thermal(db, project_id)
+    redis = _RecordingRedis()
+    app.dependency_overrides[get_redis_pool] = lambda: redis
+    app.dependency_overrides[login_required] = lambda: AuthUser(
+        id="999000111222333444",
+        email="someone.else@hotosm.org",
+        name="someone else",
+        profile_img="",
+        role=UserRole.DRONE_PILOT.name,
+        is_superuser=False,
+    )
+
+    response = await client.post(
+        f"/api/projects/process_imagery/{project_id}/{uuid.uuid4()}/",
+        json={"air_temp_c": 24.5},
+    )
+
+    assert response.status_code == 403
+    assert redis.jobs == []
+
+
+@pytest.mark.asyncio
+async def test_process_all_imagery_rejects_thermal_project(
+    client, app, db, create_test_project
+):
+    project_id = create_test_project
+    await _make_thermal(db, project_id)
+
+    class FakeRedis:
+        async def enqueue_job(self, *args, **kwargs):
+            pytest.fail("Thermal project must not be enqueued")
+
+    app.dependency_overrides[get_redis_pool] = lambda: FakeRedis()
+
+    response = await client.post(f"/api/projects/process_all_imagery/{project_id}/")
+
+    assert response.status_code == 422
+    assert "task by task" in response.json()["detail"]
 
 
 @pytest.mark.asyncio

@@ -9,7 +9,7 @@ import {
 import { toggleModal } from "@Store/actions/common";
 import { useGetUserDetailsQuery } from "@Api/projects";
 import Skeleton from "@Components/RadixComponents/Skeleton";
-import { formatString, gsdToAltitude, altitudeToGsd } from "@Utils/index";
+import { formatString, gsdToAltitude, altitudeToGsd, getCamera } from "@Utils/index";
 import { m } from "@/paraglide/messages";
 import ApprovalSection from "./ApprovalSection";
 
@@ -62,13 +62,14 @@ const formatDescriptionValue = (value: unknown, dataType: DescriptionDataType) =
 };
 
 const getDescriptionValue = (projectData: Record<string, any>, key: string) => {
+  const camera = getCamera(projectData?.final_output);
   if (key === "gsd_cm_px") {
     if (projectData?.gsd_cm_px !== undefined && projectData?.gsd_cm_px !== null) {
       return projectData.gsd_cm_px;
     }
 
     const altitude = Number(projectData?.altitude_from_ground);
-    return Number.isFinite(altitude) && altitude > 0 ? altitudeToGsd(altitude) : null;
+    return Number.isFinite(altitude) && altitude > 0 ? altitudeToGsd(altitude, camera) : null;
   }
 
   if (key === "flight_altitude") {
@@ -80,7 +81,7 @@ const getDescriptionValue = (projectData: Record<string, any>, key: string) => {
     }
 
     const gsd = Number(projectData?.gsd_cm_px);
-    return Number.isFinite(gsd) && gsd > 0 ? gsdToAltitude(gsd) : null;
+    return Number.isFinite(gsd) && gsd > 0 ? gsdToAltitude(gsd, camera) : null;
   }
 
   return projectData?.[key];

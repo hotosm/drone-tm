@@ -13,6 +13,7 @@ import {
 import orthoPhotoIcon from "@Assets/images/ortho-photo-icon.svg";
 import DTMIcon from "@Assets/images/DTM-Icon.svg";
 import DSMIcon from "@Assets/images/DSM-icon.svg";
+import thermalIcon from "@Assets/images/thermal-icon.svg";
 import { m } from "@/paraglide/messages";
 
 /**
@@ -68,6 +69,11 @@ export const stepSwitcherData = () => [
   },
 ];
 
+// Thermal defaults from the field team's DJI Pilot 2 missions. This overlap
+// aligns low-contrast thermal frames and still fits one battery per flight.
+export const THERMAL_OVERLAP_PERCENT = 75;
+export const THERMAL_GSD_CM_PX = 9;
+
 export const useCaseOptions = () => [
   {
     value: "ORTHOPHOTO_2D",
@@ -86,6 +92,12 @@ export const useCaseOptions = () => [
     label: m.create_use_case_dtm_label(),
     description: m.create_use_case_dtm_desc(),
     icon: DTMIcon,
+  },
+  {
+    value: "THERMAL_ORTHOPHOTO",
+    label: m.create_use_case_thermal_label(),
+    description: m.create_use_case_thermal_desc(),
+    icon: thermalIcon,
   },
 ];
 

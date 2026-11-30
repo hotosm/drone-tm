@@ -21,7 +21,9 @@ import VectorLayer from "@Components/common/MapLibreComponents/Layers/VectorLaye
 import BaseLayerSwitcherUI from "@Components/common/BaseLayerSwitcher";
 import { GeojsonType } from "@Components/common/MapLibreComponents/types";
 import AsyncPopup from "@Components/common/MapLibreComponents/NewAsyncPopup";
-import { droneModelOptions } from "@Constants/taskDescription";
+import { useGetProjectsDetailQuery } from "@Api/projects";
+import { getDroneModelOptions } from "@Constants/taskDescription";
+import { isThermalOutput } from "@Utils/index";
 import { m } from "@/paraglide/messages";
 
 interface FlightGapDetectionModalProps {
@@ -54,6 +56,8 @@ const FlightGapDetectionModal = ({
     gapAnalysisData?.drone_type ?? null,
   );
   const hasFitRef = useRef(false);
+  const { data: projectData } = useGetProjectsDetailQuery(projectId);
+  const isThermal = isThermalOutput((projectData as any)?.final_output);
 
   // Reset map when modal closes
   useEffect(() => {
@@ -416,7 +420,7 @@ const FlightGapDetectionModal = ({
                   </p>
                 </div>
                 <Select
-                  options={droneModelOptions}
+                  options={getDroneModelOptions(isThermal)}
                   labelKey="label"
                   valueKey="value"
                   selectedOption={selectedDroneType}

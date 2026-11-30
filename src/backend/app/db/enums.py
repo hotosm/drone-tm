@@ -16,6 +16,12 @@ class FinalOutput(StrEnum):
     DIGITAL_TERRAIN_MODEL = "DIGITAL_TERRAIN_MODEL"
     DIGITAL_SURFACE_MODEL = "DIGITAL_SURFACE_MODEL"
     POINT_CLOUD = "POINT_CLOUD"
+    THERMAL_ORTHOPHOTO = "THERMAL_ORTHOPHOTO"
+
+
+def is_thermal(final_output: list[FinalOutput] | None) -> bool:
+    """Thermal is an exclusive output, so it alone marks a thermal project."""
+    return FinalOutput.THERMAL_ORTHOPHOTO in (final_output or [])
 
 
 class TaskSplitType(IntEnum):

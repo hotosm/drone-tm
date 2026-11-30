@@ -56,6 +56,7 @@ function photo(x: number, y: number, overrides: Partial<PhotoInfo> = {}): PhotoI
     focal35mm: 24,
     aspect: 4 / 3,
     takenAt: "",
+    zoomRatio: null,
     ...overrides,
   };
 }
