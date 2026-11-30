@@ -44,6 +44,7 @@ function createDocument(placemarks, globalHeight, droneType, flightMode, templat
     xml += missionConfig(globalHeight, enumValues || DJI_FLY_ENUM_VALUES, enumValues !== undefined);
 
     // Folder with waypoints
+    var features = placemarks.features;
     xml += '    <Folder>\n';
     if (template) {
         xml += '      <wpml:templateType>waypoint</wpml:templateType>\n';
@@ -53,13 +54,20 @@ function createDocument(placemarks, globalHeight, droneType, flightMode, templat
         xml += '      <wpml:templateId>0</wpml:templateId>\n';
         xml += '      <wpml:executeHeightMode>relativeToStartPoint</wpml:executeHeightMode>\n';
         xml += '      <wpml:waylineId>0</wpml:waylineId>\n';
-        xml += '      <wpml:distance>0</wpml:distance>\n';
-        xml += '      <wpml:duration>0</wpml:duration>\n';
+        // Pilot 2 shows the mission's progress against these
+        var legs = legDistances(features);
+        var distance = 0;
+        var duration = 0;
+        for (var leg = 0; leg < legs.length; leg++) {
+            distance += legs[leg];
+            duration += legs[leg] / features[leg].properties.speed;
+        }
+        xml += '      <wpml:distance>' + Math.round(distance * 100) / 100 + '</wpml:distance>\n';
+        xml += '      <wpml:duration>' + Math.round(duration * 100) / 100 + '</wpml:duration>\n';
     }
     xml += '      <wpml:globalWaypointTurnMode>toPointAndStopWithDiscontinuityCurvature</wpml:globalWaypointTurnMode>\n';
     xml += '      <wpml:globalUseStraightLine>1</wpml:globalUseStraightLine>\n';
 
-    var features = placemarks.features;
     // Only Pilot 2 drones have a photo_spacing
     var photoSpacing = null;
     if (flightMode === "waylines" && features.length > 0 &&
@@ -326,12 +334,17 @@ function groundDistance(a, b) {
 
 // A third of the shorter neighbouring leg, up to MAX_TURN_DAMPING_M. The
 // first and last waypoints get 0, so the drone stops there.
-function turnDampingDistances(features) {
-    var legs = [0];
+// Ground distance in metres from each waypoint to the next
+function legDistances(features) {
+    var legs = [];
     for (var i = 1; i < features.length; i++) {
         legs.push(groundDistance(features[i - 1].geometry.coordinates, features[i].geometry.coordinates));
     }
-    legs.push(0);
+    return legs;
+}
+
+function turnDampingDistances(features) {
+    var legs = [0].concat(legDistances(features), [0]);
     var dampings = [];
     for (var j = 0; j < features.length; j++) {
         var damping = Math.min(legs[j] / 3, legs[j + 1] / 3, MAX_TURN_DAMPING_M);

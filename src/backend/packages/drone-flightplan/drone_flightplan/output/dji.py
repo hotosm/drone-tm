@@ -321,13 +321,18 @@ def ground_distance(a: list[float], b: list[float]) -> float:
     return 2 * EARTH_RADIUS_M * asin(sqrt(lat_term + lon_term))
 
 
+def leg_distances(placemarks) -> list[float]:
+    """Ground distance in metres from each waypoint to the next."""
+    coordinates = [placemark["geometry"]["coordinates"] for placemark in placemarks]
+    return [ground_distance(a, b) for a, b in pairwise(coordinates)]
+
+
 def turn_damping_distances(placemarks) -> list[float]:
     """A third of the shorter neighbouring leg, up to MAX_TURN_DAMPING_M.
 
     The first and last waypoints get 0, so the drone stops there.
     """
-    coordinates = [placemark["geometry"]["coordinates"] for placemark in placemarks]
-    legs = [0, *(ground_distance(a, b) for a, b in pairwise(coordinates)), 0]
+    legs = [0, *leg_distances(placemarks), 0]
     return [
         round(min(before / 3, after / 3, MAX_TURN_DAMPING_M), 2)
         for before, after in pairwise(legs)
@@ -623,11 +628,15 @@ def create_folder(
         wayline_id = ET.SubElement(folder, "wpml:waylineId")
         wayline_id.text = "0"
 
+        # Pilot 2 shows the mission's progress against these
+        legs = leg_distances(placemarks)
+        speeds = [placemark["properties"]["speed"] for placemark in placemarks]
         distance = ET.SubElement(folder, "wpml:distance")
-        distance.text = "0"
+        distance.text = str(round(sum(legs), 2))
 
         duration = ET.SubElement(folder, "wpml:duration")
-        duration.text = "0"
+        leg_durations = (leg / speed for leg, speed in zip(legs, speeds))
+        duration.text = str(round(sum(leg_durations), 2))
 
     # NOTE this setting ensure we fly in a straight line & stop at the waypoint
     # NOTE not sure these settings work, so we set per point instead

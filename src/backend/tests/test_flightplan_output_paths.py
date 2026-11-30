@@ -345,6 +345,11 @@ def test_pilot_2_waylines_shoot_continuously_by_distance(tmp_path):
     assert set(_texts(wpml, ".//wpml:actionTriggerParam")) == {str(forward_spacing)}
     assert set(_texts(wpml, ".//wpml:payloadLensIndex")) == {"visable,ir"}
 
+    [distance] = _texts(wpml, "kml:Document/kml:Folder/wpml:distance")
+    [duration] = _texts(wpml, "kml:Document/kml:Folder/wpml:duration")
+    assert float(distance) > 0
+    assert float(duration) == pytest.approx(float(distance) / 7, abs=0.01)
+
     turn_modes = _texts(wpml, ".//wpml:waypointTurnMode")
     stop_turn = "toPointAndStopWithDiscontinuityCurvature"
     assert turn_modes[0] == turn_modes[-1] == stop_turn

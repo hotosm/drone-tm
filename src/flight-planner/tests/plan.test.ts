@@ -195,6 +195,7 @@ describe("buildOutputs", () => {
     const lineCount = wpml.match(/startContinuousShooting/g)!.length;
     expect(lineCount).toBeGreaterThan(1);
     expect(wpml.match(/stopContinuousShooting/g)).toHaveLength(lineCount);
+    expect(Number(wpml.match(/<wpml:distance>([^<]+)</)![1])).toBeGreaterThan(0);
     expect(wpml).toContain(
       `<wpml:actionTriggerParam>${result.parameters.forward_spacing}</wpml:actionTriggerParam>`,
     );
