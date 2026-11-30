@@ -393,10 +393,10 @@ async def test_digital_zoom_rejected_and_1x_accepted(
         reason = result.get("reason") or ""
         if case["rejected"]:
             assert result["status"].value == "rejected", case["name"]
-            assert "Digital zoom" in reason, case["name"]
+            assert "zoomed in" in reason, case["name"]
         else:
             # Later checks may fail because this test does not provide image bytes.
-            assert "Digital zoom" not in reason, case["name"]
+            assert "zoomed in" not in reason, case["name"]
 
 
 def test_digital_zoom_threshold_is_1_05x():

@@ -689,8 +689,8 @@ class ImageClassifier:
             )
         elif zoom_ratio is not None and zoom_ratio > Q.max_digital_zoom_ratio:
             issues.append(
-                f"Digital zoom ({zoom_ratio:g}x) is not reflected in the EXIF focal "
-                "length, so the camera cannot be calibrated. Reshoot at 1x."
+                f"Photo seems to be zoomed in ({zoom_ratio:g}x digital zoom). Did you "
+                "accidentally touch the zoom wheel on the controller? Reshoot at 1x."
             )
             log.debug(
                 f"Digital zoom check FAILED: image_id={image_id} ratio={zoom_ratio:g} "
