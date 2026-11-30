@@ -187,14 +187,14 @@ describe("buildOutputs", () => {
     });
     const result = buildPlan(SMALL, m3ta, null);
     const wpml = buildOutputs(result, m3ta, meta)[1].data as string;
-    const finalIndex = result.waypoints.features.length - 1;
     const turnModes = [...wpml.matchAll(/<wpml:waypointTurnMode>(\w+)</g)].map((m) => m[1]);
 
     expect(wpml).toContain("<wpml:autoFlightSpeed>7</wpml:autoFlightSpeed>");
     expect(wpml).toContain("<wpml:startActionGroup>");
-    expect(wpml.match(/startContinuousShooting/g)).toHaveLength(1);
-    expect(wpml.match(/stopContinuousShooting/g)).toHaveLength(1);
-    expect(wpml).toContain(`<wpml:actionGroupEndIndex>${finalIndex}</wpml:actionGroupEndIndex>`);
+    // One start and stop per flight line, so turns aren't shot
+    const lineCount = wpml.match(/startContinuousShooting/g)!.length;
+    expect(lineCount).toBeGreaterThan(1);
+    expect(wpml.match(/stopContinuousShooting/g)).toHaveLength(lineCount);
     expect(wpml).toContain(
       `<wpml:actionTriggerParam>${result.parameters.forward_spacing}</wpml:actionTriggerParam>`,
     );

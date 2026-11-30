@@ -76,12 +76,12 @@ function createDocument(placemarks, globalHeight, droneType, flightMode, templat
         turnDampings = turnDampingDistances(features);
     }
 
-    var finalIndex = features.length - 1;
+    var lines = flightLines(features);
     var lensIndex = DJI_PAYLOAD_LENS_INDEX[droneType] || null;
 
     for (var i = 0; i < features.length; i++) {
         var turnDamping = turnDampings === null ? 0 : turnDampings[i];
-        xml += placemark(features[i], finalIndex, lensIndex, photoSpacing, turnDamping, template);
+        xml += placemark(features[i], lines, lensIndex, photoSpacing, turnDamping, template);
     }
 
     xml += '    </Folder>\n';
@@ -145,7 +145,7 @@ function templateWaypointSettings(height) {
     return xml;
 }
 
-function placemark(feature, finalIndex, lensIndex, photoSpacing, turnDamping, template) {
+function placemark(feature, lines, lensIndex, photoSpacing, turnDamping, template) {
     var props = feature.properties;
     var coords = feature.geometry.coordinates;
     var index = props.index;
@@ -187,7 +187,7 @@ function placemark(feature, finalIndex, lensIndex, photoSpacing, turnDamping, te
 
     // Pilot 2 drones shoot by distance, like Pilot 2's own missions
     if (photoSpacing !== null) {
-        xml += continuousShootingGroups(index, finalIndex, photoSpacing, gimbal, lensIndex);
+        xml += continuousShootingGroups(index, lines, photoSpacing, gimbal, lensIndex);
         xml += '      </Placemark>\n';
         return xml;
     }
@@ -233,34 +233,53 @@ function takePhotoAction(actionId, lensIndex) {
     return xml;
 }
 
-// Shoot every photoSpacing metres along the whole route, turns included
-function continuousShootingGroups(index, finalIndex, photoSpacing, gimbalAngle, lensIndex) {
-    var xml = '';
-    if (index === 0) {
-        xml += '        <wpml:actionGroup>\n';
-        xml += '          <wpml:actionGroupId>2</wpml:actionGroupId>\n';
-        xml += '          <wpml:actionGroupStartIndex>0</wpml:actionGroupStartIndex>\n';
-        xml += '          <wpml:actionGroupEndIndex>' + finalIndex + '</wpml:actionGroupEndIndex>\n';
-        xml += '          <wpml:actionGroupMode>sequence</wpml:actionGroupMode>\n';
-        xml += '          <wpml:actionTrigger>\n';
-        xml += '            <wpml:actionTriggerType>multipleDistance</wpml:actionTriggerType>\n';
-        xml += '            <wpml:actionTriggerParam>' + photoSpacing + '</wpml:actionTriggerParam>\n';
-        xml += '          </wpml:actionTrigger>\n';
-        xml += gimbalRotateAction("0", gimbalAngle);
-        xml += continuousShootingAction("1", true, lensIndex);
-        xml += '        </wpml:actionGroup>\n';
+// First and last index of each run of two or more same-heading waypoints.
+// Lone waypoints, such as the take-off point, are not flight lines.
+function flightLines(features) {
+    var lines = [];
+    var start = 0;
+    for (var i = 1; i <= features.length; i++) {
+        var runEnds = i === features.length ||
+            features[i].properties.heading !== features[start].properties.heading;
+        if (!runEnds) continue;
+        if (i - 1 > start) lines.push([start, i - 1]);
+        start = i;
     }
-    if (index === finalIndex) {
-        xml += '        <wpml:actionGroup>\n';
-        xml += '          <wpml:actionGroupId>4</wpml:actionGroupId>\n';
-        xml += '          <wpml:actionGroupStartIndex>' + finalIndex + '</wpml:actionGroupStartIndex>\n';
-        xml += '          <wpml:actionGroupEndIndex>' + finalIndex + '</wpml:actionGroupEndIndex>\n';
-        xml += '          <wpml:actionGroupMode>sequence</wpml:actionGroupMode>\n';
-        xml += '          <wpml:actionTrigger>\n';
-        xml += '            <wpml:actionTriggerType>reachPoint</wpml:actionTriggerType>\n';
-        xml += '          </wpml:actionTrigger>\n';
-        xml += continuousShootingAction("0", false, lensIndex);
-        xml += '        </wpml:actionGroup>\n';
+    return lines;
+}
+
+// Shoot every photoSpacing metres along each flight line, not in turns
+function continuousShootingGroups(index, lines, photoSpacing, gimbalAngle, lensIndex) {
+    var xml = '';
+    for (var n = 0; n < lines.length; n++) {
+        var start = lines[n][0];
+        var end = lines[n][1];
+        if (index === start) {
+            xml += '        <wpml:actionGroup>\n';
+            xml += '          <wpml:actionGroupId>' + (2 * n) + '</wpml:actionGroupId>\n';
+            xml += '          <wpml:actionGroupStartIndex>' + start + '</wpml:actionGroupStartIndex>\n';
+            xml += '          <wpml:actionGroupEndIndex>' + end + '</wpml:actionGroupEndIndex>\n';
+            xml += '          <wpml:actionGroupMode>sequence</wpml:actionGroupMode>\n';
+            xml += '          <wpml:actionTrigger>\n';
+            xml += '            <wpml:actionTriggerType>multipleDistance</wpml:actionTriggerType>\n';
+            xml += '            <wpml:actionTriggerParam>' + photoSpacing + '</wpml:actionTriggerParam>\n';
+            xml += '          </wpml:actionTrigger>\n';
+            xml += gimbalRotateAction("0", gimbalAngle);
+            xml += continuousShootingAction("1", true, lensIndex);
+            xml += '        </wpml:actionGroup>\n';
+        }
+        if (index === end) {
+            xml += '        <wpml:actionGroup>\n';
+            xml += '          <wpml:actionGroupId>' + (2 * n + 1) + '</wpml:actionGroupId>\n';
+            xml += '          <wpml:actionGroupStartIndex>' + end + '</wpml:actionGroupStartIndex>\n';
+            xml += '          <wpml:actionGroupEndIndex>' + end + '</wpml:actionGroupEndIndex>\n';
+            xml += '          <wpml:actionGroupMode>sequence</wpml:actionGroupMode>\n';
+            xml += '          <wpml:actionTrigger>\n';
+            xml += '            <wpml:actionTriggerType>reachPoint</wpml:actionTriggerType>\n';
+            xml += '          </wpml:actionTrigger>\n';
+            xml += continuousShootingAction("0", false, lensIndex);
+            xml += '        </wpml:actionGroup>\n';
+        }
     }
     return xml;
 }

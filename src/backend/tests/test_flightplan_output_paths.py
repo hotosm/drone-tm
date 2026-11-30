@@ -3,6 +3,7 @@ import tempfile
 import uuid
 import xml.etree.ElementTree as ET
 import zipfile
+from itertools import pairwise
 
 import geojson
 import pytest
@@ -317,20 +318,32 @@ def test_pilot_2_waylines_shoot_continuously_by_distance(tmp_path):
     assert set(_texts(wpml, ".//wpml:gimbalPitchRotateAngle")) == {"-90"}
     assert _texts(wpml, ".//wpml:actionActuatorFunc").count("takePhoto") == 0
 
-    [start] = _action_groups(wpml, "startContinuousShooting")
-    assert _texts(start, "wpml:actionGroupStartIndex") == ["0"]
-    assert _texts(start, "wpml:actionGroupEndIndex") == [final_index]
-    assert _texts(start, "wpml:actionTrigger/wpml:actionTriggerType") == [
-        "multipleDistance"
+    headings = _texts(wpml, ".//wpml:waypointHeadingAngle")
+    starts = _action_groups(wpml, "startContinuousShooting")
+    stops = _action_groups(wpml, "stopContinuousShooting")
+    lines = [
+        (
+            int(_texts(start, "wpml:actionGroupStartIndex")[0]),
+            int(_texts(start, "wpml:actionGroupEndIndex")[0]),
+        )
+        for start in starts
     ]
-    assert _texts(start, "wpml:actionTrigger/wpml:actionTriggerParam") == [
-        str(forward_spacing)
-    ]
-    assert _texts(start, ".//wpml:payloadLensIndex") == ["visable,ir"]
-    [stop] = _action_groups(wpml, "stopContinuousShooting")
-    assert _texts(stop, "wpml:actionGroupStartIndex") == [final_index]
-    assert _texts(stop, "wpml:actionGroupEndIndex") == [final_index]
-    assert _texts(stop, ".//wpml:payloadLensIndex") == ["visable,ir"]
+    # Index 0 is the take-off point
+    assert lines[0][0] == 1
+    assert lines[-1][1] == int(final_index)
+    assert len(stops) == len(lines) > 1
+    for (start, end), stop in zip(lines, stops, strict=True):
+        assert end > start
+        assert set(headings[start : end + 1]) == {headings[start]}
+        assert _texts(stop, "wpml:actionGroupStartIndex") == [str(end)]
+    # Each turn, from one line's end to the next line's start, is not shot
+    assert all(end + 1 == start for (_, end), (start, _) in pairwise(lines))
+    assert set(_texts(wpml, ".//wpml:actionTriggerType")) == {
+        "multipleDistance",
+        "reachPoint",
+    }
+    assert set(_texts(wpml, ".//wpml:actionTriggerParam")) == {str(forward_spacing)}
+    assert set(_texts(wpml, ".//wpml:payloadLensIndex")) == {"visable,ir"}
 
     turn_modes = _texts(wpml, ".//wpml:waypointTurnMode")
     stop_turn = "toPointAndStopWithDiscontinuityCurvature"

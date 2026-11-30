@@ -25,7 +25,7 @@ import logging
 import os
 import xml.etree.ElementTree as ET
 import zipfile
-from itertools import pairwise
+from itertools import groupby, pairwise
 from math import asin, cos, radians, sin, sqrt
 from xml.etree.ElementTree import Element
 
@@ -250,37 +250,53 @@ def continuous_shooting_action(
     payload_lens_index.text = lens_index
 
 
+def flight_lines(placemarks) -> list[tuple[int, int]]:
+    """First and last index of each run of two or more same-heading waypoints.
+
+    Lone waypoints, such as the take-off point, are not flight lines.
+    """
+    indexes = range(len(placemarks))
+    runs = [
+        list(run)
+        for _, run in groupby(
+            indexes, key=lambda i: placemarks[i]["properties"]["heading"]
+        )
+    ]
+    return [(run[0], run[-1]) for run in runs if len(run) > 1]
+
+
 def create_continuous_shooting_groups(
     placemark_el: Element,
     index: int,
-    final_index: int,
+    lines: list[tuple[int, int]],
     photo_spacing: float,
     gimbal_angle: str,
     lens_index: str,
 ):
-    """Shoot every photo_spacing metres along the whole route, turns included."""
-    if index == 0:
-        group = create_action_group(
-            placemark_el,
-            group_id="2",
-            start_index="0",
-            end_index=str(final_index),
-            mode="sequence",
-            trigger_type="multipleDistance",
-            trigger_param=str(photo_spacing),
-        )
-        gimbal_rotate_action(group, "0", gimbal_angle, index="0")
-        continuous_shooting_action(group, "1", True, lens_index)
-    if index == final_index:
-        group = create_action_group(
-            placemark_el,
-            group_id="4",
-            start_index=str(final_index),
-            end_index=str(final_index),
-            mode="sequence",
-            trigger_type="reachPoint",
-        )
-        continuous_shooting_action(group, "0", False, lens_index)
+    """Shoot every photo_spacing metres along each flight line, not in turns."""
+    for line_number, (start, end) in enumerate(lines):
+        if index == start:
+            group = create_action_group(
+                placemark_el,
+                group_id=str(2 * line_number),
+                start_index=str(start),
+                end_index=str(end),
+                mode="sequence",
+                trigger_type="multipleDistance",
+                trigger_param=str(photo_spacing),
+            )
+            gimbal_rotate_action(group, "0", gimbal_angle, index="0")
+            continuous_shooting_action(group, "1", True, lens_index)
+        if index == end:
+            group = create_action_group(
+                placemark_el,
+                group_id=str(2 * line_number + 1),
+                start_index=str(end),
+                end_index=str(end),
+                mode="sequence",
+                trigger_type="reachPoint",
+            )
+            continuous_shooting_action(group, "0", False, lens_index)
 
 
 def create_start_action_group(folder: Element, gimbal_angle: str):
@@ -369,7 +385,7 @@ def add_template_settings(folder: Element, global_height):
 
 def create_placemark(
     placemark,
-    final_index: int,
+    lines: list[tuple[int, int]],
     lens_index: str | None,
     photo_spacing: float | None,
     turn_damping: float,
@@ -458,7 +474,7 @@ def create_placemark(
     # Pilot 2 drones shoot by distance, like Pilot 2's own missions
     if photo_spacing is not None:
         create_continuous_shooting_groups(
-            placemark_el, index, final_index, photo_spacing, gimbal_angle, lens_index
+            placemark_el, index, lines, photo_spacing, gimbal_angle, lens_index
         )
         return placemark_el
 
@@ -635,12 +651,12 @@ def create_folder(
             create_start_action_group(folder, first_properties["gimbal_angle"])
         turn_dampings = turn_damping_distances(placemarks)
 
-    final_placemark_index = len(placemarks) - 1
+    lines = flight_lines(placemarks)
     lens_index = DRONE_PARAMS[drone_type].get("DJI_LENS_INDEX")
     for placemark, turn_damping in zip(placemarks, turn_dampings, strict=True):
         placemark = create_placemark(
             placemark,
-            final_placemark_index,
+            lines,
             lens_index,
             photo_spacing,
             turn_damping,
