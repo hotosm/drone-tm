@@ -762,7 +762,8 @@ const ProcessingStatusDialog = () => {
                         <div className="naxatw-flex naxatw-justify-end naxatw-gap-2">
                           {task.state === "IMAGE_PROCESSING_FINISHED" && task.assets_url ? (
                             <>
-                              {task.orthophoto_url ? (
+                              {/* Thermal orthos are single-band °C, which the viewer can't colour yet */}
+                              {task.orthophoto_url && !isThermal ? (
                                 <button
                                   type="button"
                                   title={m.processing_dialog_view_orthophoto_title()}
