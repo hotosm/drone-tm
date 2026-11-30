@@ -40,6 +40,10 @@ easier to compare sites and times of day later.
 - Pick areas with a range of building types, building densities and
   elevations.
 - Include areas where cooling measures are planned.
+- In Freetown we are looking at hilltop communities, industrial areas, the
+  central business district, informal settlements, urban gardens and the
+  municipal dump sites (where smoke from burning rubbish may affect the
+  readings).
 - Aim for sites of about 400 × 400 m to 500 × 500 m (roughly three
   neighbouring communities in Freetown).
 
@@ -103,6 +107,11 @@ their own permission. In Freetown we:
 - Let community leaders know on each flying day, and tell everyone again if
   the schedule changes.
 
+The aviation authority told us to always fly within sight of the drone, and
+to finish by about 6-7pm. To fly at 8pm, we plan to bring an officer from
+the Office of National Security along for safety, and train them to fly too.
+Expect to negotiate this in advance, and pay them a stipend.
+
 ## A day at one site
 
 That's nine flights in a day, using three drones with two sets of batteries
@@ -134,6 +143,9 @@ The flight plan already sets:
   (wide + IR) at a set distance apart.
 - Return to home when the route finishes.
 
+We may drop the colour photos to make flights quicker, as we don't upload
+them for thermal processing. Either way, capture everything in one flight.
+
 **Take off from the take-off point shown in DroneTM.** Heights in the plan
 are relative to where the drone takes off, so taking off somewhere else
 shifts the whole flight up or down.
@@ -160,6 +172,8 @@ still on site:
   wrong. Reflight, as processing can't fix this.
 - Check a similar spread of colour photos for blur and gaps in coverage.
 - Check there is one thermal (`_T`) photo for every colour (`_W`) photo.
+- Uploading to DroneTM shows the coverage, but not the image quality, so
+  still open the photos to check.
 
 ## Processing
 
@@ -175,7 +189,22 @@ imagery you'll be asked for the flight conditions:
 
 DroneTM then converts the R-JPEG photos into temperatures and stitches them
 into a thermal map, in °C. Check the result shows sensible temperatures
-before using it.
+before using it. If a spot looks odd, check what the surface is in the
+optical imagery (if available).
 
 Our scripts for batch converting and managing the Freetown data are in
 [hotosm/freetown-uhi](https://github.com/hotosm/freetown-uhi).
+
+## Planning a year of flights
+
+!!! note "Proposal"
+
+    This plan is not tested yet.
+
+The hottest months in Sierra Leone are late February to April, so flying
+then shows where heat builds up the most. But flying the cooler months too
+lets us compare across the year, and spot months that are unusually hot.
+
+One option is to fly about two communities each month, at the same times
+of day every month. That covers around 23 communities in a year. The next
+year, repeat the same plan so the years can be compared.
