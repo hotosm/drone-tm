@@ -1,3 +1,24 @@
+## 2026.16.0 (2026-11-30)
+
+### Feat
+
+- support thermal flightplans and processing (#944)
+- **frontend**: allow upload of custom task areas (split in QGIS or elsewhere) (#946)
+- **planner**: add thermal camera checks to the flight checklist
+- **planner**: port DJI Pilot 2 flightplans to JS
+- **flightplan**: support for creating DJI Pilot 2 flightplans (used by Mavic 3TA, thermal mapping projects) (#943)
+
+### Fix
+
+- **frontend**: add task numbers to both task maps for easier reference (#945)
+- **planner**: use the same gimbal actionId as the Python DJI writer
+- **planner**: ensure the map loads properly when returning to a pre-loaded task
+- **planner**: small discrepancy in potensic flightplans between python and js
+
+### Refactor
+
+- **backend**: more user friendly message when 2x zoom is identified in photos
+
 ## 2026.15.0 (2026-11-26)
 
 ### Feat
