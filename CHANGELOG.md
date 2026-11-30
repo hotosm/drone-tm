@@ -1,3 +1,23 @@
+## 2026.14.4 (2026-11-24)
+
+### Fix
+
+- **checker**: improve image qa/gc logic to include loading all tasks as a featcol
+- **backend**: omit the opensfm undistorted dir already omitted by scaleodm for legacy projects
+
+## 2026.14.3 (2026-11-24)
+
+### Fix
+
+- 90 day glacier archive of s3 isn't clear to user, surface a message
+- **planner**: further improvements to the task image qa/qc page for edge cases on testing
+
+## 2026.14.2 (2026-11-24)
+
+### Refactor
+
+- **planner**: improve the task qa/qc page for local assessment of imagery coverage
+
 ## 2026.14.1 (2026-11-24)
 
 ### Fix
