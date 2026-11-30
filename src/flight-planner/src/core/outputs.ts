@@ -50,7 +50,9 @@ export interface MissionRoute extends Pick<PlanResult, "waypoints" | "flightpath
 
 export function buildOutputs(
   result: MissionRoute,
-  params: Pick<PlanParams, "droneType" | "flightMode"> & { potensicApp?: PlanParams["potensicApp"] },
+  params: Pick<PlanParams, "droneType" | "flightMode"> & {
+    potensicApp?: PlanParams["potensicApp"];
+  },
   meta: PlanMeta,
 ): OutputFile[] {
   const base = baseName(meta);
