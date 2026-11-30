@@ -15,11 +15,18 @@ export interface PhotoInfo {
   /** Long side over short side. */
   aspect: number;
   takenAt: string;
+  zoomRatio: number | null;
 }
 
 function xmpNumber(tags: ExpandedTags, key: string): number | null {
   const value = Number(tags.xmp?.[key]?.value);
   return Number.isFinite(value) ? value : null;
+}
+
+function digitalZoomRatio(tags: ExpandedTags): number | null {
+  const ratio = tags.exif?.DigitalZoomRatio?.value;
+  if (!ratio || !ratio[1]) return null;
+  return ratio[0] / ratio[1];
 }
 
 /** Null without GPS. */
@@ -41,6 +48,7 @@ export function photoFromTags(name: string, tags: ExpandedTags): PhotoInfo | nul
     focal35mm: Number(tags.exif?.FocalLengthIn35mmFilm?.value) || null,
     aspect: aspect || DEFAULT_ASPECT,
     takenAt: tags.exif?.DateTimeOriginal?.description ?? "",
+    zoomRatio: digitalZoomRatio(tags),
   };
 }
 

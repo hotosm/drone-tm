@@ -37,6 +37,9 @@ import {
 
 type LonLat = [number, number];
 
+// Same limit the backend. Anything higher is rejected
+const MAX_DIGITAL_ZOOM = 1.05;
+
 interface CheckState {
   tasks: TaskArea[];
   skippedTasks: Array<number | null>;
@@ -134,7 +137,12 @@ map.on("load", () => {
     source: "photos",
     paint: {
       "circle-radius": 4.5,
-      "circle-color": mapColor("path"),
+      "circle-color": [
+        "case",
+        [">", ["coalesce", ["get", "zoomRatio"], 0], MAX_DIGITAL_ZOOM],
+        mapColor("missing"),
+        mapColor("path"),
+      ],
       "circle-stroke-color": mapColor("white"),
       "circle-stroke-width": 1,
     },
@@ -451,6 +459,21 @@ function statusPanel(match: TaskMatch, coverage: Coverage | null): string {
   return verdictPanel(coverage) + photoStats(coverage) + infill + notes;
 }
 
+function isZoomed(photo: PhotoInfo): boolean {
+  return (photo.zoomRatio ?? 0) > MAX_DIGITAL_ZOOM;
+}
+
+function zoomPanel(): string {
+  const zoomed = state.photos.filter(isZoomed);
+  if (zoomed.length === 0) return "";
+  const maxZoom = Math.max(...zoomed.map((photo) => photo.zoomRatio!));
+  return errorPanel(
+    `${plural(zoomed.length, "photo")} zoomed in (up to ${maxZoom.toFixed(1)}x).`,
+    "Zoomed photos cannot be joined into a map and DroneTM rejects them. Was the zoom wheel " +
+      "on the controller touched? They are red on the map. Refly that area at 1x.",
+  );
+}
+
 function render(): TaskMatch {
   saveInfillDraft();
   const match = matchTask(state.tasks, state.photos);
@@ -492,7 +515,7 @@ function render(): TaskMatch {
       feature({ type: "Point", coordinates: [photo.lon, photo.lat] }, photo),
     ),
   );
-  statusHost.innerHTML = statusPanel(match, coverage);
+  statusHost.innerHTML = zoomPanel() + statusPanel(match, coverage);
   const infillReady = checked && offersInfill(checked.coverage) && terrainFor(checked.task);
   placeTakeoff(checked && infillReady ? checked.task : null);
   photosSummary.textContent = state.photos.length ? `${state.photos.length} placed` : "";
@@ -568,11 +591,12 @@ map.on("click", "photos", (event) => {
   if (!photo || !file) return;
   const url = URL.createObjectURL(file);
   const height = photo.heightM === null ? "unknown" : `${Math.round(photo.heightM)} m`;
+  const zoom = isZoomed(photo) ? `, ${photo.zoomRatio!.toFixed(1)}x zoom` : "";
   popup = new maplibregl.Popup({ maxWidth: "20rem" })
     .setLngLat(event.lngLat)
     .setHTML(
       `<img src="${url}" alt="" style="width: 100%" />
-       <p><strong>${escapeHtml(file.name)}</strong><br />${escapeHtml(photo.takenAt)}, ${height} above takeoff</p>`,
+       <p><strong>${escapeHtml(file.name)}</strong><br />${escapeHtml(photo.takenAt)}, ${height} above takeoff${zoom}</p>`,
     )
     .on("close", () => URL.revokeObjectURL(url))
     .addTo(map);

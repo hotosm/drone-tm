@@ -8,18 +8,35 @@ version will be based on our 2026 fieldwork in Bo, Sierra Leone.
 
 ### A1. Well in advance
 
-- Contact the aviation authority, town council and police early, as
-  flight approval can take weeks.
+- Contact the authorities early, as flight approval can take weeks:
+  - The city council: both the administrative head (chief administrator)
+    and the political head (mayor).
+  - The police. In Bo, the inspector general of police was informed.
+  - The aviation authority. In Sierra Leone it only has an office in
+    Freetown, so we worked with a focal person there.
+  - The national security office (OWNS in Sierra Leone), at national level
+    and in the city, so drones aren't seen as a security threat.
+- Send the pilots' names to the aviation authority, so they are on the
+  list of people permitted to fly. In Bo we got no written reply, but our
+  focal person confirmed the names were in their database.
+- Use local media to tell people about the flights and why they help (e.g.
+  urban planning and revenue generation). In Bo this was the council's
+  weekly "Know Your City" radio show.
 - Work out the capacity needed: how many teams and drones, and how many
   batteries and chargers each. Flying is best from about 10am to 2pm, so
   this sets how many days the city will take.
-- Buy or borrow the equipment in time to test it before the trip.
+- Buy or borrow the equipment in time to test it before the trip,
+  including power banks for charging in the field and hi-vis vests.
 
 ### A2. On arrival
 
-- When arriving in the new city, go straight to the town council
-  / local aviation authority office to seek permissions.
-- Also inform local police of activities over next few days / weeks?
+- When arriving in the new city, go straight to the town council to
+  confirm permissions. Ask to use their office as a base, and to train the
+  crew there.
+- Also inform the local police and national security office of activities
+  over the next few days / weeks.
+- Have a coordinator at the council to take calls from community leaders,
+  if they stop the pilots and want to check the flights are allowed.
 
 ### A3. Project creation and task division
 
@@ -30,11 +47,19 @@ version will be based on our 2026 fieldwork in Bo, Sierra Leone.
   based on **two clusters of flight tasks per team** and an even
   distribution of hilly and non-hilly tasks amongst the teams (fairness
   is important).
+- Pair people who know how to fly with people who don't. Start with teams
+  of 3-4 if needed, so everyone is trained by someone capable, then split
+  into pairs once it's working well. Adjust the teams as you go. In Bo, eventually one
+  team managed to fly 14 tasks in a single day (with extra batteries).
 - In DroneTM, assign each team its tasks, with a comment naming the team.
   This way everyone knows which tasks to fly, and no task is flown twice.
 - Print out copies of the task areas, clearly showing which
   team is assigned to what, and with the task numbers. Distribute
   amongst the teams.
+- Load the tasks into an SWMaps project with two layers: the whole task
+  grid, and only the tasks each team is to fly, with colours and labels.
+  Pilots can then toggle the layers to see just their area. Use shapefiles,
+  as GeoJSON loses the labels (GeoPackage could also be an option).
 
 ### A4. Setting up the equipment
 
@@ -47,18 +72,31 @@ version will be based on our 2026 fieldwork in Bo, Sierra Leone.
   field and identification of their flight area.
 - Have every operator install the DroneTM flightplan transfer app.
 - And ensure that every operator team has relevant documents for the
-  flight, including any printed authoritization documents, their
+  flight, including the printed (ideally laminated) permit / approval letter, their
   ID cards, or anything else to prove that the activities are legitimate.
+- Give each team the pre- and post-flight checklists on paper, and hi-vis
+  vests with the organisations' logos, so they look official.
 
 ### A5. Basic training
+
+Train the crew before any fieldwork. In Bo the pilots had no field
+experience, and we had to recall them once for extra training.
 
 - Each team has a printout of their tasks areas, and is oriented
   on how to read the map and locate themself (using their phone
   GPS too).
 - Do a quick orientation on how to use the phone GPS to locate yourself,
   in relation to the task area sheet.
+- Practise with SWMaps: finding the task area, moving from one task to the
+  next, and mapping GCPs if needed.
+- Practise transferring flightplans with the DroneTM app (this worked well
+  on most phones), and checking the blue GPS location on the controller is
+  inside the flight area.
 - At the office, practise flying manually: basic control, and how to abort
   a flight and land safely if something goes wrong.
+- Practise taking control in an emergency, especially during landing.
+  Turn the drone so it faces away from you first, so the sticks move it
+  the way you expect, then land it slowly by hand.
 
 ## B: Flying the drones
 
@@ -68,6 +106,11 @@ version will be based on our 2026 fieldwork in Bo, Sierra Leone.
   essential to ensure that people in the vicinity of the flight understand
   what is happening and are accepting of the flights taking place.
 - For example, if you are flying near a school, then engage the headmaster.
+- People in residential areas may be wary of drones, but are also curious.
+  Engage the people you meet, explain why you are there, and show your
+  permit, checklist and vest.
+- Not everyone hears about the flights in advance. In Bo, some elders
+  stopped pilots, and the council coordinator reassured them by phone.
 
 !!! note
 
@@ -87,12 +130,15 @@ version will be based on our 2026 fieldwork in Bo, Sierra Leone.
 
 ### B3. Capturing the imagery
 
-- Following the pre-flight [checklists](../manuals/flight-checklists.md),
-  start the flight via the drone controller.
+- One team member reads out each item on the pre-flight
+  [checklist](../manuals/flight-checklists.md). Only fly once every step is
+  ok, then start the flight via the drone controller.
 - Record the **start time of the flight** in a notebook, with the task
   number and the estimated takeoff time.
 - Capture the imagery and return the drone.
-- If possible, start charging the battery as soon as the drone returns.
+- Go through the post-flight checklist.
+- If possible, start charging the battery as soon as the drone returns,
+  using power banks in the field.
 - One person should conduct the flight, while the other person
   keeps watch of the drone in the area, and also stays near any unpacked
   equipment to ensure it's safety.
@@ -136,6 +182,15 @@ version will be based on our 2026 fieldwork in Bo, Sierra Leone.
         └── ...
 ```
 
+!!! note
+
+    Sorting by hand before uploading is what we do now. Two other options:
+
+    - Upload to DroneTM first, then add a DroneTM button to export the
+      imagery sorted into task directories.
+    - A QGIS plugin to sort imagery locally, for low bandwidth areas. This
+      pairs well with processing on local laptops.
+
 ### C3. Continue the DroneTM workflows with the imagery
 
 **Option 1**: process each task's worth of imagery on the local processing
@@ -156,4 +211,8 @@ of tasks (and the whole project) on the platform.
   the operators early.
 - Upload the day's imagery to DroneTM if you can. Its built-in quality
   checks can flag problem flights sooner.
-- If a flight has problems, the operator goes out to fly that task again.
+- If a flight has problems, the operator goes out to fly that task again,
+  the same day if possible.
+- For Bo, the final processed outputs were uploaded to a temporary S3
+  bucket. Once the DroneTM workflow is in place, we'll compare the two and
+  use whichever best meets the institutions' needs.

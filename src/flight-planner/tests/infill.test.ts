@@ -159,7 +159,14 @@ describe("estimateAglM", () => {
 
   function photoAt(x: number, heightM: number | null): PhotoInfo {
     const [photoLon, photoLat] = at(x, 30);
-    const base = { name: "", yawDeg: 0, focal35mm: 24, aspect: 4 / 3, takenAt: "" };
+    const base = {
+      name: "",
+      yawDeg: 0,
+      focal35mm: 24,
+      aspect: 4 / 3,
+      takenAt: "",
+      zoomRatio: null,
+    };
     return { ...base, lon: photoLon, lat: photoLat, heightM };
   }
 
