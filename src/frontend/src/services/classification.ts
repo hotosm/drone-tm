@@ -104,6 +104,29 @@ export const deleteBatch = async (
   return response.data;
 };
 
+export interface FlightConditionsSuggestion {
+  captured_at: string | null;
+  air_temp_c: number | null;
+  humidity_pct: number | null;
+}
+
+export interface ThermalFlightConditions {
+  air_temp_c: number;
+  humidity_pct: number | null;
+  // null means the same as the air temperature.
+  reflected_temp_c: number | null;
+}
+
+export const getFlightConditionsSuggestion = async (
+  projectId: string,
+  taskId: string,
+): Promise<FlightConditionsSuggestion> => {
+  const response = await authenticated(api).get(
+    `/projects/${projectId}/tasks/${taskId}/flight-conditions/suggestion/`,
+  );
+  return response.data;
+};
+
 /**
  * Ingest existing S3 uploads - enqueues a background job to scan user-uploads/
  * and process any files not yet tracked in the database.

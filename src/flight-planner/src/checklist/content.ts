@@ -1,4 +1,5 @@
 import type { OutputFormat } from "../core/qfield";
+import { THERMAL_DRONES } from "../core/params";
 import type { DroneTypeKey, FlightModeKey } from "../core/types";
 import { BEST_LIGHT_END_HOUR, BEST_LIGHT_START_HOUR, WIND_LIMIT_KMH } from "../core/weather";
 
@@ -11,8 +12,6 @@ export interface DroneSpecific {
   /** Limits an entry to some drone models. */
   drones?: DroneTypeKey[];
 }
-
-const THERMAL_DRONES: DroneTypeKey[] = ["DJI_MAVIC_3T", "DJI_MAVIC_3TA"];
 
 export interface ChecklistItem extends DroneSpecific {
   id: string;

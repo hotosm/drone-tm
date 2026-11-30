@@ -17,6 +17,7 @@ from app.db.enums import (
     RegulatorApprovalStatus,
     State,
     StrEnum,
+    is_thermal,
 )
 from app.projects.s3_paths import (
     cloudnative_3d_tileset_browser_url,
@@ -177,6 +178,7 @@ class ProjectIn(BaseModel):
             "DIGITAL_TERRAIN_MODEL",
             "DIGITAL_SURFACE_MODEL",
             "POINT_CLOUD",
+            "THERMAL_ORTHOPHOTO",
         ],
     )
     requires_approval_from_manager_for_locking: bool | None = False
@@ -196,6 +198,13 @@ class ProjectIn(BaseModel):
         except Exception as e:
             log.error(f"An error occurred while generating the slug: {e}")
         return ""
+
+    @field_validator("final_output")
+    @classmethod
+    def thermal_output_is_exclusive(cls, value: list[FinalOutput]):
+        if is_thermal(value) and len(value) > 1:
+            raise ValueError("THERMAL_ORTHOPHOTO cannot be combined with other outputs")
+        return value
 
     @model_validator(mode="before")
     @classmethod

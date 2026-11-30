@@ -10,7 +10,7 @@ from typing import Any, Literal
 import cv2
 import numpy as np
 from app.config import settings
-from app.db.enums import ImageStatus
+from app.db.enums import ImageStatus, is_thermal
 from app.images.exif_values import (
     drone_metadata,
     resolve_gimbal_pitch,
@@ -51,6 +51,9 @@ _DEFAULT_DIAGONAL_FOV_DEG = 82.1
 
 # Default image aspect ratio (width / height) when EXIF is unavailable.
 _DEFAULT_ASPECT_RATIO = 4 / 3
+
+# DJI thermal R-JPEGs, the only photos ScaleODM's thermal mode converts.
+DJI_THERMAL_PHOTO = re.compile(r"_[TR]\.jpe?g$", re.IGNORECASE)
 
 # Task states that indicate the task is ready for or past processing.
 VERIFIED_TASK_STATES = {
@@ -533,6 +536,7 @@ class ImageClassifier:
         image_id: uuid.UUID,
         project_id: uuid.UUID,
         project_centroid: tuple[float, float] | None = None,
+        is_thermal: bool = False,
     ) -> dict[str, Any]:
         async with db.cursor(row_factory=dict_row) as cur:
             await cur.execute(
@@ -583,6 +587,10 @@ class ImageClassifier:
         s3_key = image.get("s3_key")
         sharpness_score = None
 
+        # M3T-family drones also save visible photos; thermal processing drops them.
+        if is_thermal and not DJI_THERMAL_PHOTO.search(s3_key or ""):
+            issues.append("Not a thermal photo. Thermal projects use only *_T.JPG.")
+
         # Check EXIF data FIRST before downloading image
         if not exif_data:
             issues.append("Image is missing camera information (EXIF data)")
@@ -629,7 +637,10 @@ class ImageClassifier:
             # guess the timezone, since a wrong guess would reject good
             # imagery captured in the middle of the day.
             try:
-                utc_dt = derive_utc_datetime_from_exif(exif_data)
+                # Thermal surveys are flown at dawn and at night on purpose.
+                utc_dt = (
+                    None if is_thermal else derive_utc_datetime_from_exif(exif_data)
+                )
                 if utc_dt is not None:
                     elevation = solar_elevation_deg(
                         float(latitude), float(longitude), utc_dt
@@ -651,7 +662,7 @@ class ImageClassifier:
                 else:
                     log.debug(
                         f"Solar elevation check skipped: image_id={image_id} "
-                        f"no unambiguous UTC datetime in EXIF"
+                        f"thermal project or no unambiguous UTC datetime in EXIF"
                     )
             except Exception as e:
                 # Never let a bad EXIF field block classification.
@@ -698,8 +709,9 @@ class ImageClassifier:
             )
 
         # Only download image if we haven't already found critical issues (EXIF/GPS)
+        # Blur and exposure thresholds are tuned for RGB, so skip them for thermal.
         image_bytes = None
-        if not issues:
+        if not issues and not is_thermal:
             try:
                 log.info(f"Downloading image from S3: {s3_key}")
                 file_obj = await run_in_threadpool(
@@ -1009,11 +1021,10 @@ class ImageClassifier:
                     """
                     SELECT
                         ST_Y(centroid::geometry) AS lat,
-                        ST_X(centroid::geometry) AS lon
+                        ST_X(centroid::geometry) AS lon,
+                        final_output::text[] AS final_output
                     FROM projects
-                    WHERE id = %(project_id)s
-                    AND centroid IS NOT NULL
-                    LIMIT 1;
+                    WHERE id = %(project_id)s;
                     """,
                     {"project_id": str(project_id)},
                 )
@@ -1023,6 +1034,7 @@ class ImageClassifier:
                 project_centroid = (float(row["lat"]), float(row["lon"]))
             except Exception:
                 project_centroid = None
+        thermal = bool(row) and is_thermal(row["final_output"])
 
         # Use a semaphore to limit concurrency
         semaphore = asyncio.Semaphore(CLASSIFICATION_CONCURRENCY)
@@ -1057,7 +1069,7 @@ class ImageClassifier:
                         # Perform classification with timeout
                         result = await asyncio.wait_for(
                             ImageClassifier.classify_single_image(
-                                conn, image_id, project_id, project_centroid
+                                conn, image_id, project_id, project_centroid, thermal
                             ),
                             timeout=CLASSIFICATION_PER_IMAGE_TIMEOUT_SECONDS,
                         )

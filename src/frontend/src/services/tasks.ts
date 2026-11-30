@@ -1,4 +1,5 @@
 import { buildFlightPlanQuery } from "@Utils/index";
+import type { ThermalFlightConditions } from "@Services/classification";
 import { api, authenticated } from ".";
 
 export const getTaskWaypoint = (
@@ -63,9 +64,16 @@ export const getTaskAssetsInfo = (projectId: string, taskId: string) =>
 export const getAllTaskAssetsInfo = (projectId: string) =>
   authenticated(api).get(`/projects/assets/${projectId}/`);
 
-export const postProcessImagery = (projectId: string, taskId: string, odmUrl?: string) =>
+export const postProcessImagery = (
+  projectId: string,
+  taskId: string,
+  odmUrl?: string,
+  flightConditions?: ThermalFlightConditions,
+) =>
   authenticated(api).post(
     `/projects/process_imagery/${projectId}/${taskId}/${odmUrl ? `?odm_url=${encodeURIComponent(odmUrl)}` : ""}`,
+    flightConditions,
+    { headers: { "Content-Type": "application/json" } },
   );
 
 export const postReconcileProcessing = (projectId: string) =>

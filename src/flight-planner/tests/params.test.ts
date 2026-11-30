@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PARAMS } from "../src/core/flightplan";
-import { ParamsError, paramsBlocker, parseParams } from "../src/core/params";
+import { ParamsError, droneForProject, paramsBlocker, parseParams } from "../src/core/params";
 
 describe("parseParams", () => {
   it("round-trips its own defaults", () => {
@@ -75,5 +75,16 @@ describe("parseParams", () => {
   it("blocks invalid values entered in the form", () => {
     expect(paramsBlocker({ ...DEFAULT_PARAMS, forwardOverlap: 100 })).toMatch(/0-99/);
     expect(paramsBlocker(DEFAULT_PARAMS)).toBeNull();
+  });
+});
+
+describe("droneForProject", () => {
+  it("uses the thermal drone a thermal project needs", () => {
+    expect(droneForProject("DJI_MAVIC_3TA", "DJI_MINI_4_PRO")).toBe("DJI_MAVIC_3TA");
+  });
+
+  it("keeps the pilot's drone otherwise", () => {
+    expect(droneForProject("DJI_MAVIC_3TA", "DJI_MAVIC_3T")).toBe("DJI_MAVIC_3T");
+    expect(droneForProject("DJI_MINI_4_PRO", "DJI_AIR_3")).toBe("DJI_AIR_3");
   });
 });

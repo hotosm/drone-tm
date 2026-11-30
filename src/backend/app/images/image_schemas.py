@@ -80,3 +80,25 @@ class ProjectImageOut(ProjectImageBase):
     duplicate_of: UUID | None
     batch_id: UUID | None
     rejection_reason: str | None = None
+
+
+class FlightConditionsSuggestion(BaseModel):
+    """Open-Meteo conditions for a task's photos, empty if unavailable."""
+
+    captured_at: datetime | None = None
+    air_temp_c: float | None = None
+    humidity_pct: float | None = None
+
+
+# Plausible field temperatures; the bounds also reject NaN and infinity.
+MIN_AIR_TEMP_C = -60
+MAX_AIR_TEMP_C = 70
+
+
+class ThermalFlightConditions(BaseModel):
+    """Flight conditions the creator confirms when processing a thermal task."""
+
+    air_temp_c: float = Field(ge=MIN_AIR_TEMP_C, le=MAX_AIR_TEMP_C)
+    humidity_pct: float | None = Field(None, ge=0, le=100)
+    # Leave empty to use the air temperature.
+    reflected_temp_c: float | None = Field(None, ge=MIN_AIR_TEMP_C, le=MAX_AIR_TEMP_C)

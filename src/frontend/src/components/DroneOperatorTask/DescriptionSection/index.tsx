@@ -9,7 +9,11 @@ import { sendDjiGoFileViaAdb, sendPotensicProFileViaAdb } from "@Utils/adb";
 import hasErrorBoundary from "@Utils/hasErrorBoundary";
 import { buildFlightPlannerUrl, buildFlightPlanQuery } from "@Utils/index";
 import useTaskParams from "@Hooks/useTaskParams";
-import { getFlightplanFileExtension } from "@Constants/taskDescription";
+import {
+  getActiveDroneModel,
+  getActiveGimbalAngle,
+  getFlightplanFileExtension,
+} from "@Constants/taskDescription";
 import { getRuntimeConfig } from "@/runtimeConfig";
 import { m } from "@/paraglide/messages";
 import MapSection from "../MapSection/MapSection";
@@ -25,6 +29,7 @@ const DroneOperatorDescriptionBox = () => {
     projectSlug,
     taskIndex,
     taskData: taskDescription,
+    isThermal,
   } = useTaskParams();
   const [showDownloadOptions, setShowDownloadOptions] = useState<boolean>(false);
   const [showMissingDemModal, setShowMissingDemModal] = useState<boolean>(false);
@@ -33,8 +38,10 @@ const DroneOperatorDescriptionBox = () => {
   const Token = localStorage.getItem("token");
   const waypointMode = useTypedSelector((state) => state.droneOperatorTask.waypointMode);
   const rotationAngle = useTypedSelector((state) => state.droneOperatorTask.rotationAngle);
-  const droneModel = useTypedSelector((state) => state.droneOperatorTask.droneModel);
-  const gimbalAngle = useTypedSelector((state) => state.droneOperatorTask.gimbalAngle);
+  const storedDroneModel = useTypedSelector((state) => state.droneOperatorTask.droneModel);
+  const droneModel = getActiveDroneModel(storedDroneModel, isThermal);
+  const storedGimbalAngle = useTypedSelector((state) => state.droneOperatorTask.gimbalAngle);
+  const gimbalAngle = getActiveGimbalAngle(storedGimbalAngle, isThermal);
 
   const rotatedFlightPlanData = useTypedSelector(
     (state) => state.droneOperatorTask.rotatedFlightPlan,

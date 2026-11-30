@@ -12,6 +12,7 @@ import { FlexRow } from "@Components/common/Layouts";
 import Switch from "@Components/RadixComponents/Switch";
 import FileUpload from "@Components/common/UploadArea";
 import {
+  THERMAL_OVERLAP_PERCENT,
   demFileOptions,
   imageMergeTypeOptions,
   measurementTypeOptions,
@@ -24,6 +25,8 @@ import {
   getSideOverlap,
   getSideSpacing,
   gsdToAltitude,
+  isThermalOutput,
+  getCamera,
 } from "@Utils/index";
 import SwitchTab from "@Components/common/SwitchTab";
 import { Controller } from "react-hook-form";
@@ -44,6 +47,10 @@ const renderStrongMessage = (message: string) => {
     </>
   );
 };
+
+const MAX_ALTITUDE_M = 300;
+// Matches the gsd limit in src/flight-planner/src/core/params.ts.
+const PLANNER_MAX_GSD = 20;
 
 const sectionHeadingClass = "naxatw-mb-3 naxatw-text-body-btn naxatw-text-black";
 const helperTextClass = "naxatw-text-body-sm naxatw-text-[#68707F]";
@@ -78,14 +85,19 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
     enabled: !!projectCentroid,
   });
 
+  const isThermal = isThermalOutput(useCase);
+  const camera = getCamera(useCase);
+  const maxGsd = Math.min(Math.floor(altitudeToGsd(MAX_ALTITUDE_M, camera)), PLANNER_MAX_GSD);
+
   // get altitude
-  const agl = measurementType === "gsd" ? gsdToAltitude(gsdInputValue) : altitudeInputValue;
+  const agl = measurementType === "gsd" ? gsdToAltitude(gsdInputValue, camera) : altitudeInputValue;
 
   // Terrain/elevation outputs need higher overlap for triangulation
   const isTerrainOutput =
     useCase.includes("DIGITAL_SURFACE_MODEL") || useCase.includes("DIGITAL_TERRAIN_MODEL");
-  const frontOverlapRecommendation = isTerrainOutput ? "85%" : "75%";
-  const sideOverlapRecommendation = isTerrainOutput ? "85%" : "65%";
+  const thermalMinOverlap = isThermal ? THERMAL_OVERLAP_PERCENT : 0;
+  const frontOverlapRecommendation = `${Math.max(isTerrainOutput ? 85 : 75, thermalMinOverlap)}%`;
+  const sideOverlapRecommendation = `${Math.max(isTerrainOutput ? 85 : 65, thermalMinOverlap)}%`;
 
   return (
     <div className="naxatw-h-fit">
@@ -123,20 +135,23 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                   <Input
                     placeholder={m.create_params_gsd_placeholder()}
                     type="number"
-                    max={10}
+                    max={maxGsd}
                     min={0.1}
                     step="any"
                     {...register("gsd_cm_px", {
                       required: m.create_params_gsd_required(),
                       valueAsNumber: true,
-                      max: { value: 10, message: m.create_params_gsd_too_high() },
+                      max: {
+                        value: maxGsd,
+                        message: m.create_params_gsd_too_high({ max: maxGsd }),
+                      },
                       min: { value: 0.1, message: m.create_params_gsd_too_low() },
                     })}
                   />
                   {gsdInputValue ? (
                     <InfoMessage
                       message={m.create_params_gsd_equivalent_altitude({
-                        altitude: gsdToAltitude(Number(gsdInputValue))
+                        altitude: gsdToAltitude(Number(gsdInputValue), camera)
                           ?.toFixed(2)
                           ?.replace(/\.00$/, ""),
                       })}
@@ -145,7 +160,11 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                   {errors?.gsd_cm_px?.message && (
                     <ErrorMessage message={errors?.gsd_cm_px?.message as string} />
                   )}
-                  <p className={helperTextClass}>{m.create_params_gsd_recommended()}</p>
+                  <p className={helperTextClass}>
+                    {isThermal
+                      ? m.create_params_gsd_recommended_thermal()
+                      : m.create_params_gsd_recommended()}
+                  </p>
                 </FormControl>
               ) : (
                 <FormControl className="naxatw-gap-1">
@@ -165,7 +184,7 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                   {altitudeInputValue ? (
                     <InfoMessage
                       message={m.create_params_altitude_equivalent_gsd({
-                        gsd: altitudeToGsd(Number(altitudeInputValue))
+                        gsd: altitudeToGsd(Number(altitudeInputValue), camera)
                           ?.toFixed(2)
                           ?.replace(/\.00$/, ""),
                       })}
@@ -180,7 +199,7 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
               {droneAltitude?.country &&
                 droneAltitude?.max_altitude_ft &&
                 (altitudeInputValue > droneAltitude?.max_altitude_m ||
-                  gsdToAltitude(Number(gsdInputValue)) > droneAltitude?.max_altitude_m) && (
+                  gsdToAltitude(Number(gsdInputValue), camera) > droneAltitude?.max_altitude_m) && (
                   <div className={warningCalloutClass}>
                     <p className="naxatw-text-body-md naxatw-text-[#B45309]">
                       {m.create_params_country_max_altitude({
@@ -233,10 +252,11 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                       {frontOverlapInputValue && agl ? (
                         <InfoMessage
                           message={m.create_params_front_overlap_equivalent_spacing({
-                            spacing: getForwardSpacing(agl, frontOverlapInputValue)?.replace(
-                              /\.00$/,
-                              "",
-                            ),
+                            spacing: getForwardSpacing(
+                              agl,
+                              frontOverlapInputValue,
+                              camera,
+                            )?.replace(/\.00$/, ""),
                           })}
                         />
                       ) : null}
@@ -262,7 +282,7 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                       {sideOverlapInputValue && agl ? (
                         <InfoMessage
                           message={m.create_params_side_overlap_equivalent_spacing({
-                            spacing: getSideSpacing(agl, sideOverlapInputValue)?.replace(
+                            spacing: getSideSpacing(agl, sideOverlapInputValue, camera)?.replace(
                               /\.00$/,
                               "",
                             ),
@@ -310,7 +330,7 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                     {forwardSpacingInputValue && agl ? (
                       <InfoMessage
                         message={m.create_params_forward_spacing_equivalent_overlap({
-                          overlap: getFrontOverlap(agl, forwardSpacingInputValue)?.replace(
+                          overlap: getFrontOverlap(agl, forwardSpacingInputValue, camera)?.replace(
                             /\.00$/,
                             "",
                           ),
@@ -336,7 +356,10 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
                     {sideSpacingInputValue && agl ? (
                       <InfoMessage
                         message={m.create_params_side_spacing_equivalent_overlap({
-                          overlap: getSideOverlap(agl, sideSpacingInputValue)?.replace(/\.00$/, ""),
+                          overlap: getSideOverlap(agl, sideSpacingInputValue, camera)?.replace(
+                            /\.00$/,
+                            "",
+                          ),
                         })}
                       />
                     ) : null}

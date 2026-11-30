@@ -75,7 +75,17 @@ export const createWpml = dji.createWpml as (
   flightMode?: FlightModeKey,
 ) => string;
 
-export const createKmz = kmz.createKmz as (wpmlXml: string) => ArrayBuffer;
+export const createTemplateKml = dji.createTemplateKml as (
+  placemarks: WaypointCollection,
+  globalHeight?: number,
+  droneType?: DroneTypeKey,
+  flightMode?: FlightModeKey,
+) => string | null;
+
+export const createKmz = kmz.createKmz as (
+  wpmlXml: string,
+  templateKml?: string | null,
+) => ArrayBuffer;
 
 export const createPotensicZip = potensic.createPotensicZip as (
   featcol: WaypointCollection,

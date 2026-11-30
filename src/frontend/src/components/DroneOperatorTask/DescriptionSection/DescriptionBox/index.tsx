@@ -10,6 +10,7 @@ import { Button } from "@Components/RadixComponents/Button";
 import { resetFilesExifData } from "@Store/actions/droneOperatorTask";
 import { useTypedSelector } from "@Store/hooks";
 import useTaskParams from "@Hooks/useTaskParams";
+import { getActiveDroneModel, getActiveGimbalAngle } from "@Constants/taskDescription";
 import { m } from "@/paraglide/messages";
 import DescriptionBoxComponent from "./DescriptionComponent";
 import QuestionBox from "../QuestionBox";
@@ -21,20 +22,22 @@ const DescriptionBox = () => {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
   const [flyable, setFlyable] = useState("yes");
-  const { taskId, projectId, projectSlug, taskData } = useTaskParams();
+  const { taskId, projectId, projectSlug, taskData, isThermal } = useTaskParams();
   const waypointMode = useTypedSelector((state) => state.droneOperatorTask.waypointMode);
   const uploadProgress = useTypedSelector((state) => state.droneOperatorTask.uploadProgress);
-  const droneModel = useTypedSelector((state) => state.droneOperatorTask.droneModel);
-  const gimbalAngle = useTypedSelector((state) => state.droneOperatorTask.gimbalAngle);
+  const storedDroneModel = useTypedSelector((state) => state.droneOperatorTask.droneModel);
+  const droneModel = getActiveDroneModel(storedDroneModel, isThermal);
+  const storedGimbalAngle = useTypedSelector((state) => state.droneOperatorTask.gimbalAngle);
+  const gimbalAngle = getActiveGimbalAngle(storedGimbalAngle, isThermal);
   const rotationAngle = useTypedSelector((state) => state.droneOperatorTask.rotationAngle);
 
   const { data: taskWayPoints }: any = useGetTaskWaypointQuery(
     projectId as string,
     taskId as string,
     waypointMode as string,
-    droneModel as string,
+    droneModel,
     rotationAngle,
-    gimbalAngle as string,
+    gimbalAngle,
     {
       select: (data: any) => {
         return data.data.results.features;

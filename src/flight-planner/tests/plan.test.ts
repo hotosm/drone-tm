@@ -187,14 +187,15 @@ describe("buildOutputs", () => {
     });
     const result = buildPlan(SMALL, m3ta, null);
     const wpml = buildOutputs(result, m3ta, meta)[1].data as string;
-    const finalIndex = result.waypoints.features.length - 1;
     const turnModes = [...wpml.matchAll(/<wpml:waypointTurnMode>(\w+)</g)].map((m) => m[1]);
 
     expect(wpml).toContain("<wpml:autoFlightSpeed>7</wpml:autoFlightSpeed>");
     expect(wpml).toContain("<wpml:startActionGroup>");
-    expect(wpml.match(/startContinuousShooting/g)).toHaveLength(1);
-    expect(wpml.match(/stopContinuousShooting/g)).toHaveLength(1);
-    expect(wpml).toContain(`<wpml:actionGroupEndIndex>${finalIndex}</wpml:actionGroupEndIndex>`);
+    // One start and stop per flight line, so turns aren't shot
+    const lineCount = wpml.match(/startContinuousShooting/g)!.length;
+    expect(lineCount).toBeGreaterThan(1);
+    expect(wpml.match(/stopContinuousShooting/g)).toHaveLength(lineCount);
+    expect(Number(wpml.match(/<wpml:distance>([^<]+)</)![1])).toBeGreaterThan(0);
     expect(wpml).toContain(
       `<wpml:actionTriggerParam>${result.parameters.forward_spacing}</wpml:actionTriggerParam>`,
     );
@@ -207,6 +208,21 @@ describe("buildOutputs", () => {
     expect(new Set(wpml.match(/(?<=<wpml:gimbalPitchRotateAngle>)[^<]+/g))).toEqual(
       new Set(["-90"]),
     );
+  });
+
+  it("adds the template.kml Pilot 2 needs to import a KMZ", () => {
+    const m3ta = params({ droneType: "DJI_MAVIC_3TA", terrainFollow: false });
+    const fly = params({ terrainFollow: false });
+    const kmzText = (p: typeof fly) => {
+      const kmz = buildOutputs(buildPlan(SMALL, p, null), p, meta)[0].data as ArrayBuffer;
+      return new TextDecoder().decode(kmz);
+    };
+
+    const pilot2 = kmzText(m3ta);
+    expect(pilot2).toContain("wpmz/template.kml");
+    expect(pilot2).toContain("<wpml:templateType>waypoint</wpml:templateType>");
+    expect(pilot2).toContain("wpmz/waylines.wpml");
+    expect(kmzText(fly)).not.toContain("wpmz/template.kml");
   });
 
   it("keeps a DJI Fly drone's waylines on the manual photo timer", () => {

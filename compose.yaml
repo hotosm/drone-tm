@@ -141,6 +141,7 @@ services:
       # This allows us to test with ScaleODM, without having to re-configure access/secret
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-admin}
       RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-somelongpassword}
+      RUSTFS_CORS_ALLOWED_ORIGINS: ${RUSTFS_CORS_ALLOWED_ORIGINS:-http://localhost:${FRONTEND_WEB_APP_PORT:-3040}}
     network_mode: service:backend
     restart: unless-stopped
     healthcheck:
