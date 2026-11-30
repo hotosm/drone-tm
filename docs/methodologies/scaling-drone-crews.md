@@ -29,7 +29,7 @@ version will be based on our 2026 fieldwork in Bo, Sierra Leone.
   weekly "Know Your City" radio show.
 - Work out the capacity needed: how many teams and drones, and how many
   batteries and chargers each. Flying is best from about 10am to 2pm, so
-  this sets how many days the city will take.
+  this determines how many days the city will take to cover.
 - Buy or borrow the equipment in time to test it before the trip,
   including power banks for charging in the field and hi-vis vests.
 
@@ -61,7 +61,7 @@ version will be based on our 2026 fieldwork in Bo, Sierra Leone.
 - Print out copies of the task areas, clearly showing which
   team is assigned to what, and with the task numbers. Distribute
   amongst the teams.
-- Load the tasks into an SWMaps project with two layers: the whole task
+- Load the tasks into an SWMaps (or QField) project with two layers: the whole task
   grid, and only the tasks each team is to fly, with colours and labels.
   Pilots can then toggle the layers to see just their area. Use shapefiles,
   as GeoJSON loses the labels (GeoPackage could also be an option).
@@ -93,15 +93,14 @@ experience, and we had to recall them once for extra training.
 - Do a quick orientation on how to use the phone GPS to locate yourself,
   in relation to the task area sheet.
 - Practise with SWMaps: finding the task area, moving from one task to the
-  next, and mapping GCPs if needed.
+  next.
 - Practise transferring flightplans with the DroneTM app (this worked well
   on most phones), and checking the blue GPS location on the controller is
   inside the flight area.
 - At the office, practise flying manually: basic control, and how to abort
-  a flight and land safely if something goes wrong.
-- Practise taking control in an emergency, especially during landing.
-  Turn the drone so it faces away from you first, so the sticks move it
-  the way you expect, then land it slowly by hand.
+  a flight and land safely if something goes wrong. Control during an emergency
+  landing is essential. Turn the drone so it faces away from you first,
+  so the sticks move it the way you expect, then land slowly.
 - Practise answering common questions from the community: what you are
   doing, why, and who gave permission.
 
@@ -129,7 +128,7 @@ experience, and we had to recall them once for extra training.
 
 ### B2. Loading the flightplans
 
-- When arriving at the task area, identify a suitable takeoff point.
+- When arriving at the task area, identify a suitable flat takeoff point.
 - Open the DroneTM flight planner to generate a flightplan. Use the GPS
   button to set your current location as the takeoff point.
 - Using the DroneTM flight transfer app and a USB cable, transfer the
@@ -155,8 +154,8 @@ experience, and we had to recall them once for extra training.
 !!! warning "Don't touch the zoom or gimbal"
 
     Some operators used the zoom wheel during flights, by accident or on
-    purpose. Make it clear that touching the zoom or gimbal wheels means the
-    task has to be flown again.
+    purpose. Make it clear that touching the zoom or gimbal wheels will
+    probably result in needing to fly the task again.
 
 ## C: Managing the data
 
@@ -166,10 +165,15 @@ experience, and we had to recall them once for extra training.
   the data manager.
 - The data is **copied** from the SD card onto the local processing
   laptop. Check the photo count matches before formatting the card.
-- Don't rely on the 'date modified' of the copied files. A QGIS plugin to
+- Run a quick QA/QC check on the photos with the
+  [coverage checker](https://drone.hotosm.org/plan/check.html). It's a rough
+  check: if coverage looks good, the task is done. It flags missed photos,
+  gaps in coverage, and photos taken with the wrong zoom (from nudging the
+  wheel on the controller).
+- Don't rely on the 'date modified' of the _copied_ files. A QGIS plugin to
   sort the photos into tasks is coming. Until then, copy one task at a time
-  from the SD card, using the 'date modified' in Windows to spot where each
-  task's block of photos starts and ends.
+  from the SD card, using the 'date modified' from the file on the SD card
+  to identify where each task's block of photos starts and ends.
 - The recorded flight times for each task number are also given to the
   data manager, and ideally stored in a `.txt` file alongside the
   flight images.
@@ -195,15 +199,15 @@ experience, and we had to recall them once for extra training.
 
     Sorting by hand before uploading is what we do now. Two other options:
 
-    - Upload to DroneTM first, then add a DroneTM button to export the
-      imagery sorted into task directories.
+    - If your internet is ok, just upload to DroneTM first, and everything will be
+      handled for you. In time, getting images back out of DroneTM will be easier.
     - A QGIS plugin to sort imagery locally, for low bandwidth areas. This
       pairs well with processing on local laptops.
 
 ### C3. Continue the DroneTM workflows with the imagery
 
 **Option 1**: process each task's worth of imagery on the local processing
-laptop with OpenDroneMap, keeping the outputs (orthophoto, DSM, DTM) sorted
+laptop with OpenDroneMap / WebODM, keeping the outputs (orthophoto, DSM, DTM) sorted
 by day of capture.
 
 **Option 2**: upload all of the imagery to DroneTM, then handle the processing
@@ -212,7 +216,7 @@ of tasks (and the whole project) on the platform.
 !!! tip
 
     Uploading is quicker when spread across connections. Give each operator
-    a copy of the photos for a few tasks, to upload overnight on their own
+    a copy of the photos for a few tasks to take home, to upload overnight on their own
     internet connection.
 
 ## D: Checking the data
