@@ -141,8 +141,8 @@ def test_dji_fly_plans_keep_the_mini_4_pro_identifiers(placemarks, tmp_path):
 @pytest.mark.parametrize(
     ("drone_type", "drone_sub_enum", "payload_enum", "payload_sub_enum", "lenses"),
     [
-        (DroneType.DJI_MAVIC_3T, 1, 67, None, "wide,ir"),
-        (DroneType.DJI_MAVIC_3TA, 0, 129, 2, "visable,ir"),
+        (DroneType.DJI_MAVIC_3T, 1, 67, None, "ir"),
+        (DroneType.DJI_MAVIC_3TA, 0, 129, 2, "ir"),
     ],
 )
 def test_dji_mavic_3t_plans_name_the_drone_and_payload(
@@ -343,7 +343,7 @@ def test_pilot_2_waylines_shoot_continuously_by_distance(tmp_path):
         "reachPoint",
     }
     assert set(_texts(wpml, ".//wpml:actionTriggerParam")) == {str(forward_spacing)}
-    assert set(_texts(wpml, ".//wpml:payloadLensIndex")) == {"visable,ir"}
+    assert set(_texts(wpml, ".//wpml:payloadLensIndex")) == {"ir"}
 
     [distance] = _texts(wpml, "kml:Document/kml:Folder/wpml:distance")
     [duration] = _texts(wpml, "kml:Document/kml:Folder/wpml:duration")

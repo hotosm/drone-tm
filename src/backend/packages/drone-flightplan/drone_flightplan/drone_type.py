@@ -147,7 +147,7 @@ DRONE_SPECS = {
 # distance, so always fly at it. 7.0 and 8.0 are field tested. 11.5 stays
 # under 12 m/s, above which the DJI RC2 resets the speed to 2.5 m/s.
 # DJI_ENUM_VALUES and DJI_LENS_INDEX are only needed for Pilot 2, which checks
-# the exact model on import. DJI spells "visible" as "visable".
+# the exact model on import. Thermal plans shoot only the "ir" lens.
 DRONE_PARAMS = {
     DroneType.DJI_MINI_4_PRO: {
         "VERTICAL_FOV": 0.99,
@@ -186,7 +186,7 @@ DRONE_PARAMS = {
         "DJI_APP": DjiApp.PILOT_2,
         # Not yet checked against a Pilot 2 export
         "DJI_ENUM_VALUES": (77, 1, 67, None),
-        "DJI_LENS_INDEX": "wide,ir",
+        "DJI_LENS_INDEX": "ir",
     },
     DroneType.DJI_MAVIC_3TA: {
         "VERTICAL_FOV": 0.44,
@@ -196,7 +196,7 @@ DRONE_PARAMS = {
         "MAX_GROUND_SPEED": 7.0,
         "DJI_APP": DjiApp.PILOT_2,
         "DJI_ENUM_VALUES": (77, 0, 129, 2),
-        "DJI_LENS_INDEX": "visable,ir",
+        "DJI_LENS_INDEX": "ir",
     },
     DroneType.POTENSIC_ATOM_1: {
         "VERTICAL_FOV": 0.93,

@@ -9,8 +9,7 @@
 // same for every drone. The M3T values are unverified.
 var DJI_FLY_ENUM_VALUES = [68, 0, null, null];
 var DJI_ENUM_VALUES = { DJI_MAVIC_3T: [77, 1, 67, null], DJI_MAVIC_3TA: [77, 0, 129, 2] };
-// DJI spells "visible" as "visable"
-var DJI_PAYLOAD_LENS_INDEX = { DJI_MAVIC_3T: "wide,ir", DJI_MAVIC_3TA: "visable,ir" };
+var DJI_PAYLOAD_LENS_INDEX = { DJI_MAVIC_3T: "ir", DJI_MAVIC_3TA: "ir" };
 var EARTH_RADIUS_M = 6371008.8;
 // As in DJI Pilot 2's own exports
 var MAX_TURN_DAMPING_M = 10;

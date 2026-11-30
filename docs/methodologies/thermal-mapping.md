@@ -90,9 +90,8 @@ When creating each project:
 
 Avoid the hour right after sunset, as surfaces are cooling quickly then.
 
-Before sunrise and after dark the colour photos are too dark to be useful,
-so the thermal photos have to be stitched on their own. This is why the
-overlap is kept high.
+The thermal photos are stitched on their own, with no colour photos to help
+line them up. This is why the overlap is kept high.
 
 ## Permissions
 
@@ -137,12 +136,23 @@ The flight plan already sets:
 
 - About 100 m above ground, following the terrain.
 - 7 m/s flight speed.
-- Camera pointing straight down, taking colour and thermal photos together
-  (wide + IR) at a set distance apart.
+- Camera pointing straight down, taking thermal photos only at a set
+  distance apart.
 - Return to home when the route finishes.
 
-We may drop the colour photos to make flights quicker, as we don't upload
-them for thermal processing. Either way, capture everything in one flight.
+### Why thermal only?
+
+The colour imagery comes from the citywide DJI Mini flights instead:
+
+- **The Mini 5 Pro has a better camera** (1" sensor) than the Mavic 3T's
+  wide camera (1/2").
+- **The heat model we develop will be for city-scale imagery.** The DJI Mini
+  4/5 Pro models are more likely used here, so we should train on their data.
+- **The Mavic's colour photos don't help alignment.** They share the
+  thermal camera's same GPS error, so can't help there.
+- **The morning and evening flights are in the dark.** Colour photos from
+  those flights are no use.
+- **There is less to store, back up and upload.**
 
 **Take off from the take-off point shown in DroneTM.** Heights in the plan
 are relative to where the drone takes off, so taking off somewhere else
@@ -168,8 +178,6 @@ still on site:
 - Open about 10 thermal photos from the start, middle and end of the flight.
   If they are all black, flat grey or all white, the gain mode was probably
   wrong. Reflight, as processing can't fix this.
-- Check a similar spread of colour photos for blur and gaps in coverage.
-- Check there is one thermal (`_T`) photo for every colour (`_W`) photo.
 - Uploading to DroneTM shows the coverage, but not the image quality, so
   still open the photos to check.
 
@@ -189,7 +197,7 @@ processes a task, they are asked for that flight's conditions:
 DroneTM then converts the R-JPEG photos into temperatures and stitches them
 into a thermal map, in °C. Check the result shows sensible temperatures
 before using it. If a spot looks odd, check what the surface is in the
-optical imagery (if available).
+optical imagery captured (e.g. in OAM).
 
 Our scripts for batch converting and managing the Freetown data are in
 [hotosm/freetown-uhi](https://github.com/hotosm/freetown-uhi).
