@@ -205,6 +205,9 @@ The hottest months in Sierra Leone are late February to April, so flying
 then shows where heat builds up the most. But flying the cooler months too
 lets us compare across the year, and spot months that are unusually hot.
 
-One option is to fly about two communities each month, at the same times
-of day every month. That covers around 23 communities in a year. The next
-year, repeat the same plan so the years can be compared.
+One option is to fly three communities each month, at the same times of
+day every month: two new communities, plus one reference community that is
+flown every month. That covers around 23 communities in a year. The
+reference community gives a monthly time series, and shows how much of a
+difference between communities is just down to the month they were flown.
+The next year, repeat the same plan so the years can be compared.
