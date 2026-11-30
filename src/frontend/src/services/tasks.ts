@@ -73,6 +73,7 @@ export const postProcessImagery = (
   authenticated(api).post(
     `/projects/process_imagery/${projectId}/${taskId}/${odmUrl ? `?odm_url=${encodeURIComponent(odmUrl)}` : ""}`,
     flightConditions,
+    { headers: { "Content-Type": "application/json" } },
   );
 
 export const postReconcileProcessing = (projectId: string) =>
