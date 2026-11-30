@@ -202,7 +202,6 @@ class ProjectIn(BaseModel):
     @field_validator("final_output")
     @classmethod
     def thermal_output_is_exclusive(cls, value: list[FinalOutput]):
-        # Thermal projects only produce a thermal orthophoto.
         if is_thermal(value) and len(value) > 1:
             raise ValueError("THERMAL_ORTHOPHOTO cannot be combined with other outputs")
         return value

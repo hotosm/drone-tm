@@ -12,6 +12,7 @@ import { FlexRow } from "@Components/common/Layouts";
 import Switch from "@Components/RadixComponents/Switch";
 import FileUpload from "@Components/common/UploadArea";
 import {
+  THERMAL_OVERLAP_PERCENT,
   demFileOptions,
   imageMergeTypeOptions,
   measurementTypeOptions,
@@ -94,8 +95,7 @@ const KeyParameters = ({ formProps }: { formProps: UseFormPropsType }) => {
   // Terrain/elevation outputs need higher overlap for triangulation
   const isTerrainOutput =
     useCase.includes("DIGITAL_SURFACE_MODEL") || useCase.includes("DIGITAL_TERRAIN_MODEL");
-  // Thermal minimum matches THERMAL_OVERLAP_PERCENT in CreateprojectLayout.
-  const thermalMinOverlap = isThermal ? 75 : 0;
+  const thermalMinOverlap = isThermal ? THERMAL_OVERLAP_PERCENT : 0;
   const frontOverlapRecommendation = `${Math.max(isTerrainOutput ? 85 : 75, thermalMinOverlap)}%`;
   const sideOverlapRecommendation = `${Math.max(isTerrainOutput ? 85 : 65, thermalMinOverlap)}%`;
 

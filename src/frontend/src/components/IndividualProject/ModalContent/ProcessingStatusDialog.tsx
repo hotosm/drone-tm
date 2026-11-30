@@ -72,6 +72,12 @@ const ProcessingStatusDialog = () => {
 
   const [selectedTasks, setSelectedTasks] = useState<Set<string>>(new Set());
   const [processingTasks, setProcessingTasks] = useState<Set<string>>(new Set());
+  // Thermal tasks are processed one at a time, after confirming their flight conditions.
+  const [conditionsTask, setConditionsTask] = useState<{
+    taskId: string;
+    label: string;
+    odmUrl?: string;
+  } | null>(null);
   // Tasks whose transfer-resume request is in flight; drives a brief spinner.
   const [transferringTasks, setTransferringTasks] = useState<Set<string>>(new Set());
   // When non-null, render the OL COG viewer overlay for this task's
@@ -90,12 +96,6 @@ const ProcessingStatusDialog = () => {
   const projectId = (projectDetail as any)?.id || projectRouteId;
   const isProjectProcessing = projectDetail?.image_processing_status === "PROCESSING";
   const isThermal = isThermalOutput(projectDetail?.final_output);
-  // Thermal tasks are processed one at a time, after confirming their flight conditions.
-  const [conditionsTask, setConditionsTask] = useState<{
-    taskId: string;
-    label: string;
-    odmUrl?: string;
-  } | null>(null);
   const {
     data: allTaskAssets,
     refetch: refetchAllTaskAssets,

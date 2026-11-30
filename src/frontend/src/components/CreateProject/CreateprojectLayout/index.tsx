@@ -19,6 +19,8 @@ import { toast } from "react-toastify";
 import {
   MAX_PROJECT_AREA_SQM,
   StepComponentMap,
+  THERMAL_GSD_CM_PX,
+  THERMAL_OVERLAP_PERCENT,
   stepDescriptionComponents,
 } from "@Constants/createProject";
 import { convertGeojsonToFile } from "@Utils/convertLayerUtils";
@@ -90,11 +92,6 @@ const defaultWizardState = {
 };
 
 const isBlank = (value: unknown) => value === undefined || value === null || value === "";
-
-// Thermal defaults from the field team's DJI Pilot 2 missions. This overlap
-// aligns low-contrast thermal frames and still fits one battery per flight.
-const THERMAL_OVERLAP_PERCENT = 75;
-const THERMAL_GSD_CM_PX = 9;
 
 const CreateprojectLayout = () => {
   const dispatch = useTypedDispatch();

@@ -425,7 +425,7 @@ def create_placemark(
     use_straight_line = ET.SubElement(placemark_el, "wpml:useStraightLine")
     use_straight_line.text = "1"
 
-    # Pilot 2 drones set the gimbal at the start and shoot by distance, as Pilot 2 does
+    # Pilot 2 drones shoot by distance, like Pilot 2's own missions
     if photo_spacing is not None:
         create_continuous_shooting_groups(
             placemark_el, index, final_index, photo_spacing, gimbal_angle, lens_index

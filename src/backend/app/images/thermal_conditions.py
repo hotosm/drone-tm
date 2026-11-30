@@ -144,7 +144,6 @@ def thermal_odm_options(
     conditions: ThermalFlightConditions, distance_m: float | None
 ) -> list[dict[str, Any]]:
     """ScaleODM thermal-* options. Unset values fall back to those in the photos."""
-    # A reflected temperature left empty means the same as the air.
     reflected = conditions.reflected_temp_c
     options: list[dict[str, Any]] = [
         {"name": "thermal-emissivity", "value": DEFAULT_EMISSIVITY},

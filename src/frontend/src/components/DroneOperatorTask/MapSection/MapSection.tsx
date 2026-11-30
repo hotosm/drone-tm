@@ -59,7 +59,7 @@ import Icon from "@Components/common/Icon";
 const MapSection = ({ className }: { className?: string }) => {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
-  const { projectId, taskId, taskData, taskIndex, isThermal } = useTaskParams();
+  const { projectId, taskId, taskData, isThermal } = useTaskParams();
   const [popupData, setPopupData] = useState<Record<string, any>>({});
   const [showFlightPlan, setShowFlightPlan] = useState(true);
   const [showTaskArea, setShowTaskArea] = useState(true);

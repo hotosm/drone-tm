@@ -69,6 +69,11 @@ export const stepSwitcherData = () => [
   },
 ];
 
+// Thermal defaults from the field team's DJI Pilot 2 missions. This overlap
+// aligns low-contrast thermal frames and still fits one battery per flight.
+export const THERMAL_OVERLAP_PERCENT = 75;
+export const THERMAL_GSD_CM_PX = 9;
+
 export const useCaseOptions = () => [
   {
     value: "ORTHOPHOTO_2D",

@@ -139,7 +139,7 @@ function placemark(feature, finalIndex, lensIndex, photoSpacing, turnDamping) {
     xml += '        </wpml:waypointTurnParam>\n';
     xml += '        <wpml:useStraightLine>1</wpml:useStraightLine>\n';
 
-    // Pilot 2 drones set the gimbal at the start and shoot by distance, as Pilot 2 does
+    // Pilot 2 drones shoot by distance, like Pilot 2's own missions
     if (photoSpacing !== null) {
         xml += continuousShootingGroups(index, finalIndex, photoSpacing, gimbal, lensIndex);
         xml += '      </Placemark>\n';
