@@ -252,12 +252,7 @@ const CreateprojectLayout = () => {
     }
 
     const finalOutput = useCase;
-    if (
-      !data?.name ||
-      !data?.outline ||
-      !finalOutput.length ||
-      isBlank(data?.task_split_dimension)
-    ) {
+    if (!data?.name || !data?.outline || !finalOutput.length) {
       toast.error(m.create_project_setup_incomplete());
       dispatch(setCreateProjectState({ activeStep: 1 }));
       return;
@@ -302,6 +297,7 @@ const CreateprojectLayout = () => {
 
     // remove key
     delete refactoredData?.dem;
+    delete refactoredData?.task_geojson;
     if (measurementType === "gsd") delete refactoredData?.altitude_from_ground;
     else delete refactoredData?.gsd_cm_px;
     if (requiresApprovalFromRegulator !== "required") delete refactoredData?.regulator_emails;
