@@ -102,6 +102,8 @@ experience, and we had to recall them once for extra training.
 - Practise taking control in an emergency, especially during landing.
   Turn the drone so it faces away from you first, so the sticks move it
   the way you expect, then land it slowly by hand.
+- Practise answering common questions from the community: what you are
+  doing, why, and who gave permission.
 
 ## B: Flying the drones
 
@@ -130,8 +132,8 @@ experience, and we had to recall them once for extra training.
 - When arriving at the task area, identify a suitable takeoff point.
 - Open the DroneTM flight planner to generate a flightplan. Use the GPS
   button to set your current location as the takeoff point.
-- Using the DroneTM flight transfer app, transfer the flightplan from
-  your mobile phone to the controller.
+- Using the DroneTM flight transfer app and a USB cable, transfer the
+  flightplan from your mobile phone to the controller.
 
 ### B3. Capturing the imagery
 
@@ -140,6 +142,8 @@ experience, and we had to recall them once for extra training.
   ok, then start the flight via the drone controller.
 - Record the **start time of the flight** in a notebook, with the task
   number and the estimated takeoff time.
+- Stand in an open space during the flight, so buildings and trees don't
+  block the signal between the controller and the drone.
 - Capture the imagery and return the drone.
 - Go through the post-flight checklist.
 - If possible, start charging the battery as soon as the drone returns,
@@ -199,7 +203,8 @@ experience, and we had to recall them once for extra training.
 ### C3. Continue the DroneTM workflows with the imagery
 
 **Option 1**: process each task's worth of imagery on the local processing
-laptop.
+laptop with OpenDroneMap, keeping the outputs (orthophoto, DSM, DTM) sorted
+by day of capture.
 
 **Option 2**: upload all of the imagery to DroneTM, then handle the processing
 of tasks (and the whole project) on the platform.
@@ -214,10 +219,14 @@ of tasks (and the whole project) on the platform.
 
 - Hold a short debrief at the end of each day, to pick up any problems from
   the operators early.
+- Load each task's photos into QGIS (ImportPhotos plugin) and check they all fall inside the task
+  area.
 - Upload the day's imagery to DroneTM if you can. Its built-in quality
   checks can flag problem flights sooner.
-- If a flight has problems, the operator goes out to fly that task again,
-  the same day if possible.
-- For Bo, the final processed outputs were uploaded to a temporary S3
-  bucket. Once the DroneTM workflow is in place, we'll compare the two and
-  use whichever best meets the institutions' needs.
+- If a flight has gaps or distorted images, the operator goes out to **fly that task again**,
+  the same day if possible (it's easy to do this now,
+  but difficult to request it in a few weeks time).
+- For Bo, we used a slightly modified workflow outside of DroneTM.
+  As the platform improves, it would be preferable to use DroneTM
+  for all these tasks, but also remain flexible depending on what each
+  project demands.
