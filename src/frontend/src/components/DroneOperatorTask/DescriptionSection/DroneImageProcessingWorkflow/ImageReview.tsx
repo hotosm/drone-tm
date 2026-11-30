@@ -32,6 +32,7 @@ import { Button } from "@Components/RadixComponents/Button";
 import { toast } from "react-toastify";
 import MapContainer from "@Components/common/MapLibreComponents/MapContainer";
 import VectorLayer from "@Components/common/MapLibreComponents/Layers/VectorLayer";
+import TaskLabelLayer from "@Components/common/MapLibreComponents/Layers/TaskLabelLayer";
 import BaseLayerSwitcherUI from "@Components/common/BaseLayerSwitcher";
 import { GeojsonType } from "@Components/common/MapLibreComponents/types";
 import { m } from "@/paraglide/messages";
@@ -1741,6 +1742,16 @@ ${safeReason && ["rejected", "unmatched", "invalid_exif", "duplicate"].includes(
                       "line-width": 2,
                     },
                   }}
+                />
+              )}
+
+              {map && isMapLoaded && mapData?.tasks && (
+                <TaskLabelLayer
+                  key={`task-labels-${mapData?.total_images_with_gps || "pending"}`}
+                  id="review-task-labels"
+                  tasks={mapData.tasks}
+                  indexProperty="task_index"
+                  placement="center"
                 />
               )}
 

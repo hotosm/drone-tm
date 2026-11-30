@@ -11,6 +11,7 @@ import BaseLayerSwitcherUI from "@Components/common/BaseLayerSwitcher";
 import { useMapLibreGLMap } from "@Components/common/MapLibreComponents";
 import AsyncPopup from "@Components/common/MapLibreComponents/AsyncPopup";
 import VectorLayer from "@Components/common/MapLibreComponents/Layers/VectorLayer";
+import TaskLabelLayer from "@Components/common/MapLibreComponents/Layers/TaskLabelLayer";
 import LocateUser from "@Components/common/MapLibreComponents/LocateUser";
 import MapContainer from "@Components/common/MapLibreComponents/MapContainer";
 import { GeojsonType } from "@Components/common/MapLibreComponents/types";
@@ -171,6 +172,17 @@ const MapSection = ({ projectData }: { projectData: Record<string, any> }) => {
         .map((task: Record<string, any>) => task.id),
     );
   }, [tasksData, userDetails?.id]);
+
+  const taskOutlines = useMemo<FeatureCollection>(
+    () => ({
+      type: "FeatureCollection",
+      features: (tasksData ?? []).map((task: Record<string, any>) => ({
+        ...task.outline,
+        properties: { project_task_index: task.project_task_index },
+      })),
+    }),
+    [tasksData],
+  );
 
   // zoom to layer in the project area
   const bbox = useMemo(() => {
@@ -470,6 +482,16 @@ const MapSection = ({ projectData }: { projectData: Record<string, any> }) => {
               />
             );
           })}
+        {taskStatusObj && tasksData && (
+          // Remount to stay above re-created task layers
+          <TaskLabelLayer
+            key={JSON.stringify(taskStatusObj)}
+            id="task-labels"
+            tasks={taskOutlines}
+            indexProperty="project_task_index"
+            placement="bottom"
+          />
+        )}
         {/* @mention highlight: dashed outline for tasks mentioning current user */}
         {taskStatusObj &&
           tasksData &&
