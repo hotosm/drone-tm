@@ -209,6 +209,21 @@ describe("buildOutputs", () => {
     );
   });
 
+  it("adds the template.kml Pilot 2 needs to import a KMZ", () => {
+    const m3ta = params({ droneType: "DJI_MAVIC_3TA", terrainFollow: false });
+    const fly = params({ terrainFollow: false });
+    const kmzText = (p: typeof fly) => {
+      const kmz = buildOutputs(buildPlan(SMALL, p, null), p, meta)[0].data as ArrayBuffer;
+      return new TextDecoder().decode(kmz);
+    };
+
+    const pilot2 = kmzText(m3ta);
+    expect(pilot2).toContain("wpmz/template.kml");
+    expect(pilot2).toContain("<wpml:templateType>waypoint</wpml:templateType>");
+    expect(pilot2).toContain("wpmz/waylines.wpml");
+    expect(kmzText(fly)).not.toContain("wpmz/template.kml");
+  });
+
   it("keeps a DJI Fly drone's waylines on the manual photo timer", () => {
     const result = buildPlan(SMALL, params({ terrainFollow: false }), null);
     const wpml = buildOutputs(result, params({ terrainFollow: false }), meta)[1].data as string;

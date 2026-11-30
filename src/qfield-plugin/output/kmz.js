@@ -2,7 +2,7 @@
 
 // ============================================================================
 // Minimal KMZ (ZIP) builder for QML JS
-// Creates an uncompressed ZIP containing wpmz/waylines.wpml
+// Creates an uncompressed ZIP of the wpmz/ mission files
 // ============================================================================
 
 // CRC-32 lookup table (lazily initialized)
@@ -60,70 +60,81 @@ function _writeU32(buf, offset, value) {
     buf[offset + 3] = (value >>> 24) & 0xFF
 }
 
-// Create a KMZ file (ZIP containing wpmz/waylines.wpml)
+// Create a KMZ file (ZIP containing wpmz/waylines.wpml, plus
+// wpmz/template.kml when templateKml is given)
 // Returns an ArrayBuffer suitable for binary file writing
-function createKmz(wpmlXml) {
-    var filename = "wpmz/waylines.wpml"
-    var fnBytes = _stringToBytes(filename)
-    var dataBytes = _stringToBytes(wpmlXml)
-    var crc = _crc32(dataBytes)
+function createKmz(wpmlXml, templateKml) {
+    var files = []
+    if (templateKml) files.push({ name: "wpmz/template.kml", data: templateKml })
+    files.push({ name: "wpmz/waylines.wpml", data: wpmlXml })
 
-    // Sizes
-    var localHeaderLen = 30 + fnBytes.length
-    var centralHeaderLen = 46 + fnBytes.length
-    var eocdLen = 22
-    var totalSize = localHeaderLen + dataBytes.length + centralHeaderLen + eocdLen
+    var entries = []
+    var totalSize = 22  // end of central directory
+    for (var e = 0; e < files.length; e++) {
+        var entry = {
+            name: _stringToBytes(files[e].name),
+            data: _stringToBytes(files[e].data)
+        }
+        entry.crc = _crc32(entry.data)
+        totalSize += 30 + 46 + 2 * entry.name.length + entry.data.length
+        entries.push(entry)
+    }
 
     var buf = new Uint8Array(totalSize)
     var o = 0
 
-    // --- Local file header ---
-    _writeU32(buf, o, 0x04034B50); o += 4   // signature
-    _writeU16(buf, o, 20);         o += 2   // version needed (2.0)
-    _writeU16(buf, o, 0);          o += 2   // flags
-    _writeU16(buf, o, 0);          o += 2   // compression: STORE
-    _writeU16(buf, o, 0);          o += 2   // mod time
-    _writeU16(buf, o, 0);          o += 2   // mod date
-    _writeU32(buf, o, crc);        o += 4   // CRC-32
-    _writeU32(buf, o, dataBytes.length); o += 4  // compressed size
-    _writeU32(buf, o, dataBytes.length); o += 4  // uncompressed size
-    _writeU16(buf, o, fnBytes.length);   o += 2  // filename length
-    _writeU16(buf, o, 0);          o += 2   // extra field length
+    for (var f = 0; f < entries.length; f++) {
+        var file = entries[f]
+        file.offset = o
+        // --- Local file header ---
+        _writeU32(buf, o, 0x04034B50); o += 4   // signature
+        _writeU16(buf, o, 20);         o += 2   // version needed (2.0)
+        _writeU16(buf, o, 0);          o += 2   // flags
+        _writeU16(buf, o, 0);          o += 2   // compression: STORE
+        _writeU16(buf, o, 0);          o += 2   // mod time
+        _writeU16(buf, o, 0);          o += 2   // mod date
+        _writeU32(buf, o, file.crc);   o += 4   // CRC-32
+        _writeU32(buf, o, file.data.length); o += 4  // compressed size
+        _writeU32(buf, o, file.data.length); o += 4  // uncompressed size
+        _writeU16(buf, o, file.name.length); o += 2  // filename length
+        _writeU16(buf, o, 0);          o += 2   // extra field length
 
-    // filename
-    for (var i = 0; i < fnBytes.length; i++) buf[o++] = fnBytes[i]
-    // file data
-    for (var j = 0; j < dataBytes.length; j++) buf[o++] = dataBytes[j]
+        for (var i = 0; i < file.name.length; i++) buf[o++] = file.name[i]
+        for (var j = 0; j < file.data.length; j++) buf[o++] = file.data[j]
+    }
 
-    // --- Central directory header ---
     var centralDirStart = o
-    _writeU32(buf, o, 0x02014B50); o += 4   // signature
-    _writeU16(buf, o, 20);         o += 2   // version made by
-    _writeU16(buf, o, 20);         o += 2   // version needed
-    _writeU16(buf, o, 0);          o += 2   // flags
-    _writeU16(buf, o, 0);          o += 2   // compression
-    _writeU16(buf, o, 0);          o += 2   // mod time
-    _writeU16(buf, o, 0);          o += 2   // mod date
-    _writeU32(buf, o, crc);        o += 4   // CRC-32
-    _writeU32(buf, o, dataBytes.length); o += 4  // compressed size
-    _writeU32(buf, o, dataBytes.length); o += 4  // uncompressed size
-    _writeU16(buf, o, fnBytes.length);   o += 2  // filename length
-    _writeU16(buf, o, 0);          o += 2   // extra field length
-    _writeU16(buf, o, 0);          o += 2   // file comment length
-    _writeU16(buf, o, 0);          o += 2   // disk number start
-    _writeU16(buf, o, 0);          o += 2   // internal attributes
-    _writeU32(buf, o, 0);          o += 4   // external attributes
-    _writeU32(buf, o, 0);          o += 4   // offset of local header
+    for (var c = 0; c < entries.length; c++) {
+        var central = entries[c]
+        // --- Central directory header ---
+        _writeU32(buf, o, 0x02014B50); o += 4   // signature
+        _writeU16(buf, o, 20);         o += 2   // version made by
+        _writeU16(buf, o, 20);         o += 2   // version needed
+        _writeU16(buf, o, 0);          o += 2   // flags
+        _writeU16(buf, o, 0);          o += 2   // compression
+        _writeU16(buf, o, 0);          o += 2   // mod time
+        _writeU16(buf, o, 0);          o += 2   // mod date
+        _writeU32(buf, o, central.crc); o += 4  // CRC-32
+        _writeU32(buf, o, central.data.length); o += 4  // compressed size
+        _writeU32(buf, o, central.data.length); o += 4  // uncompressed size
+        _writeU16(buf, o, central.name.length); o += 2  // filename length
+        _writeU16(buf, o, 0);          o += 2   // extra field length
+        _writeU16(buf, o, 0);          o += 2   // file comment length
+        _writeU16(buf, o, 0);          o += 2   // disk number start
+        _writeU16(buf, o, 0);          o += 2   // internal attributes
+        _writeU32(buf, o, 0);          o += 4   // external attributes
+        _writeU32(buf, o, central.offset); o += 4  // offset of local header
 
-    for (var k = 0; k < fnBytes.length; k++) buf[o++] = fnBytes[k]
+        for (var k = 0; k < central.name.length; k++) buf[o++] = central.name[k]
+    }
 
     // --- End of central directory ---
     var centralDirSize = o - centralDirStart
     _writeU32(buf, o, 0x06054B50); o += 4   // signature
     _writeU16(buf, o, 0);          o += 2   // disk number
     _writeU16(buf, o, 0);          o += 2   // disk where central dir starts
-    _writeU16(buf, o, 1);          o += 2   // entries on this disk
-    _writeU16(buf, o, 1);          o += 2   // total entries
+    _writeU16(buf, o, entries.length); o += 2  // entries on this disk
+    _writeU16(buf, o, entries.length); o += 2  // total entries
     _writeU32(buf, o, centralDirSize);     o += 4  // central dir size
     _writeU32(buf, o, centralDirStart);    o += 4  // central dir offset
     _writeU16(buf, o, 0);          o += 2   // comment length

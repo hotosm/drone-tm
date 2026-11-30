@@ -513,7 +513,8 @@ Item {
     var wpmlOk = saveTextFile(wpmlPath, wpmlXml)
 
     try {
-      var kmzData = Kmz.createKmz(wpmlXml)
+      var templateKml = DjiOutput.createTemplateKml(placemarks, globalHeight, droneType, flightMode)
+      var kmzData = Kmz.createKmz(wpmlXml, templateKml)
       // Cache bytes in memory immediately - controller copy uses these directly,
       // so a flaky local write/verify must not hide the copy button
       lastKmzData = kmzData

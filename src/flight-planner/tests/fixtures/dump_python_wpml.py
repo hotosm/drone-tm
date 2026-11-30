@@ -47,11 +47,17 @@ for name, drone, mode in CASES:
         kmz_path = create_wpml(placemarks, os.path.join(tmp, "plan.kmz"), drone, mode)
         with zipfile.ZipFile(kmz_path) as kmz:
             wpml = kmz.read("wpmz/waylines.wpml").decode()
+            template = (
+                kmz.read("wpmz/template.kml").decode()
+                if "wpmz/template.kml" in kmz.namelist()
+                else None
+            )
     out[name] = {
         "droneType": drone.value,
         "flightMode": mode.value,
         "placemarks": placemarks,
         "wpml": wpml,
+        "template": template,
     }
 
 print(json.dumps(out))

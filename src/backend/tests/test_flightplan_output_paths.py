@@ -362,3 +362,27 @@ def test_dji_fly_waylines_keep_the_manual_photo_timer(tmp_path):
     }
     assert set(_texts(wpml, ".//wpml:waypointTurnDampingDist")) == {"0"}
     assert set(_texts(wpml, ".//wpml:gimbalPitchRotateAngle")) == {"-80"}
+
+
+def test_pilot_2_kmz_carries_a_waypoint_template_of_the_route(tmp_path):
+    placemarks, _ = build_placemarks(
+        aoi=FREETOWN_AOI,
+        forward_overlap=75,
+        side_overlap=75,
+        agl=100,
+        flight_mode=FlightMode.WAYLINES,
+        drone_type=DroneType.DJI_MAVIC_3TA,
+    )
+    kmz_path = create_wpml(
+        placemarks, str(tmp_path / "plan.kmz"), DroneType.DJI_MAVIC_3TA
+    )
+    with zipfile.ZipFile(kmz_path) as kmz:
+        assert kmz.namelist() == ["wpmz/template.kml", "wpmz/waylines.wpml"]
+        template = ET.fromstring(kmz.read("wpmz/template.kml"))
+    wpml = ET.fromstring(_read_wpml(kmz_path))
+
+    assert _texts(template, ".//wpml:templateType") == ["waypoint"]
+    assert _texts(template, ".//wpml:heightMode") == ["relativeToStartPoint"]
+    assert _texts(template, ".//wpml:height") == _texts(wpml, ".//wpml:executeHeight")
+    assert _texts(template, ".//kml:coordinates") == _texts(wpml, ".//kml:coordinates")
+    assert _action_groups(template, "startContinuousShooting")

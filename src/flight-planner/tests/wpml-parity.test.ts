@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { createWpml } from "../src/core/qfield";
+import { createTemplateKml, createWpml } from "../src/core/qfield";
 import type { DroneTypeKey, FlightModeKey, WaypointCollection } from "../src/core/types";
 
 // Regenerate with tests/fixtures/dump_python_wpml.py
@@ -14,6 +14,7 @@ const reference = JSON.parse(
     flightMode: FlightModeKey;
     placemarks: WaypointCollection;
     wpml: string;
+    template: string | null;
   }
 >;
 
@@ -37,4 +38,14 @@ describe("DJI WPML matches drone_flightplan.output.dji", () => {
 
     expect(canonical(js)).toBe(canonical(wpml));
   });
+
+  it.each(Object.entries(reference))(
+    "%s template",
+    (_name, { droneType, flightMode, placemarks, template }) => {
+      const globalHeight = placemarks.features[0].geometry.coordinates[2] as number;
+      const js = createTemplateKml(placemarks, globalHeight, droneType, flightMode);
+
+      expect(js && canonical(js)).toBe(template && canonical(template));
+    },
+  );
 });

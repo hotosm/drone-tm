@@ -1,4 +1,10 @@
-import { createKmz, createPotensicZip, createWpml, outputFormatFor } from "./qfield";
+import {
+  createKmz,
+  createPotensicZip,
+  createTemplateKml,
+  createWpml,
+  outputFormatFor,
+} from "./qfield";
 import { binaryEntry, buildBinaryZip, textEntry, type ZipEntry } from "./zip";
 import type { PlanResult } from "./flightplan";
 import type { PlanParams } from "./flightplan";
@@ -59,9 +65,15 @@ export function buildOutputs(
     const first = result.waypoints.features[0]?.geometry.coordinates;
     const globalHeight = first && first.length > 2 ? (first[2] as number) : 100;
     const wpml = createWpml(result.waypoints, globalHeight, params.droneType, params.flightMode);
+    const template = createTemplateKml(
+      result.waypoints,
+      globalHeight,
+      params.droneType,
+      params.flightMode,
+    );
     files.push({
       name: `${base}.kmz`,
-      data: createKmz(wpml),
+      data: createKmz(wpml, template),
       mime: "application/vnd.google-earth.kmz",
       label: "DJI mission (.kmz)",
       hint: "Copy to the controller, then import it in DJI Fly or Pilot.",

@@ -1102,7 +1102,8 @@ Item {
     var wpmlOk = saveTextFile(wpmlPath, wpmlXml)
 
     try {
-      var kmzData = Kmz.createKmz(wpmlXml)
+      var templateKml = DjiOutput.createTemplateKml(placemarks, globalHeight, droneType, flightMode)
+      var kmzData = Kmz.createKmz(wpmlXml, templateKml)
       lastKmzData = kmzData
 
       var writeOk = saveBinaryFile(kmzPath, kmzData)

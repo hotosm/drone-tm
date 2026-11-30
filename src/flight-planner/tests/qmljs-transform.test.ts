@@ -19,7 +19,7 @@ const EXPECTED: Record<string, string[]> = {
   "generate/terrain.js": ["createPlacemarks", "waypoints2waylines"],
   "generate/core.js": ["generate", "applyTerrainFollowing"],
   "generate/placemarks.js": ["applyFlatPlacemarks", "buildFlightpathGeojson"],
-  "output/dji.js": ["createWpml"],
+  "output/dji.js": ["createWpml", "createTemplateKml"],
   "output/kmz.js": ["createKmz"],
   "output/potensic_v2.js": ["createPotensicZip", "createGlobalJson", "buildZip"],
 };

@@ -22,6 +22,17 @@ var PILOT_2_TRANSITIONAL_SPEED = 15;
 // Build WPML XML string for DJI flight controller
 // Uses string concatenation since QML JS has no XML DOM API
 function createWpml(placemarks, globalHeight, droneType, flightMode) {
+    return createDocument(placemarks, globalHeight, droneType, flightMode, false);
+}
+
+// Pilot 2 rejects a KMZ without the template it would have written itself.
+// Returns null for DJI Fly drones, which don't need one.
+function createTemplateKml(placemarks, globalHeight, droneType, flightMode) {
+    if (DJI_ENUM_VALUES[droneType] === undefined) return null;
+    return createDocument(placemarks, globalHeight, droneType, flightMode, true);
+}
+
+function createDocument(placemarks, globalHeight, droneType, flightMode, template) {
     if (globalHeight === undefined) globalHeight = 100;
 
     var xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
@@ -34,11 +45,17 @@ function createWpml(placemarks, globalHeight, droneType, flightMode) {
 
     // Folder with waypoints
     xml += '    <Folder>\n';
-    xml += '      <wpml:templateId>0</wpml:templateId>\n';
-    xml += '      <wpml:executeHeightMode>relativeToStartPoint</wpml:executeHeightMode>\n';
-    xml += '      <wpml:waylineId>0</wpml:waylineId>\n';
-    xml += '      <wpml:distance>0</wpml:distance>\n';
-    xml += '      <wpml:duration>0</wpml:duration>\n';
+    if (template) {
+        xml += '      <wpml:templateType>waypoint</wpml:templateType>\n';
+        xml += '      <wpml:templateId>0</wpml:templateId>\n';
+        xml += templateSettings(globalHeight);
+    } else {
+        xml += '      <wpml:templateId>0</wpml:templateId>\n';
+        xml += '      <wpml:executeHeightMode>relativeToStartPoint</wpml:executeHeightMode>\n';
+        xml += '      <wpml:waylineId>0</wpml:waylineId>\n';
+        xml += '      <wpml:distance>0</wpml:distance>\n';
+        xml += '      <wpml:duration>0</wpml:duration>\n';
+    }
     xml += '      <wpml:globalWaypointTurnMode>toPointAndStopWithDiscontinuityCurvature</wpml:globalWaypointTurnMode>\n';
     xml += '      <wpml:globalUseStraightLine>1</wpml:globalUseStraightLine>\n';
 
@@ -55,7 +72,7 @@ function createWpml(placemarks, globalHeight, droneType, flightMode) {
         xml += '      <wpml:autoFlightSpeed>2.5</wpml:autoFlightSpeed>\n';
     } else {
         xml += '      <wpml:autoFlightSpeed>' + features[0].properties.speed + '</wpml:autoFlightSpeed>\n';
-        xml += startActionGroup(features[0].properties.gimbal_angle);
+        if (!template) xml += startActionGroup(features[0].properties.gimbal_angle);
         turnDampings = turnDampingDistances(features);
     }
 
@@ -64,7 +81,7 @@ function createWpml(placemarks, globalHeight, droneType, flightMode) {
 
     for (var i = 0; i < features.length; i++) {
         var turnDamping = turnDampings === null ? 0 : turnDampings[i];
-        xml += placemark(features[i], finalIndex, lensIndex, photoSpacing, turnDamping);
+        xml += placemark(features[i], finalIndex, lensIndex, photoSpacing, turnDamping, template);
     }
 
     xml += '    </Folder>\n';
@@ -103,7 +120,32 @@ function missionConfig(globalHeight, enumValues, isPilot2) {
     return xml;
 }
 
-function placemark(feature, finalIndex, lensIndex, photoSpacing, turnDamping) {
+// The waypoint template header Pilot 2 needs to import a route
+function templateSettings(globalHeight) {
+    var xml = '      <wpml:waylineCoordinateSysParam>\n';
+    xml += '        <wpml:coordinateMode>WGS84</wpml:coordinateMode>\n';
+    xml += '        <wpml:heightMode>relativeToStartPoint</wpml:heightMode>\n';
+    xml += '      </wpml:waylineCoordinateSysParam>\n';
+    xml += '      <wpml:globalHeight>' + globalHeight + '</wpml:globalHeight>\n';
+    xml += '      <wpml:gimbalPitchMode>manual</wpml:gimbalPitchMode>\n';
+    xml += '      <wpml:globalWaypointHeadingParam>\n';
+    xml += '        <wpml:waypointHeadingMode>followWayline</wpml:waypointHeadingMode>\n';
+    xml += '      </wpml:globalWaypointHeadingParam>\n';
+    return xml;
+}
+
+// Template waypoints set their own height, speed, heading and turn
+function templateWaypointSettings(height) {
+    var xml = '        <wpml:ellipsoidHeight>' + height + '</wpml:ellipsoidHeight>\n';
+    xml += '        <wpml:height>' + height + '</wpml:height>\n';
+    xml += '        <wpml:useGlobalHeight>0</wpml:useGlobalHeight>\n';
+    xml += '        <wpml:useGlobalSpeed>0</wpml:useGlobalSpeed>\n';
+    xml += '        <wpml:useGlobalHeadingParam>0</wpml:useGlobalHeadingParam>\n';
+    xml += '        <wpml:useGlobalTurnParam>0</wpml:useGlobalTurnParam>\n';
+    return xml;
+}
+
+function placemark(feature, finalIndex, lensIndex, photoSpacing, turnDamping, template) {
     var props = feature.properties;
     var coords = feature.geometry.coordinates;
     var index = props.index;
@@ -120,7 +162,11 @@ function placemark(feature, finalIndex, lensIndex, photoSpacing, turnDamping) {
     xml += '          <coordinates>' + lon + ',' + lat + '</coordinates>\n';
     xml += '        </Point>\n';
     xml += '        <wpml:index>' + index + '</wpml:index>\n';
-    xml += '        <wpml:executeHeight>' + executeHeight + '</wpml:executeHeight>\n';
+    if (template) {
+        xml += templateWaypointSettings(executeHeight);
+    } else {
+        xml += '        <wpml:executeHeight>' + executeHeight + '</wpml:executeHeight>\n';
+    }
     xml += '        <wpml:waypointSpeed>' + speed + '</wpml:waypointSpeed>\n';
 
     // Heading

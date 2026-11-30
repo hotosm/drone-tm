@@ -49,6 +49,13 @@ EARTH_RADIUS_M = 6371008.8
 # As in DJI Pilot 2's own exports
 MAX_TURN_DAMPING_M = 10
 START_HOVER_SECONDS = 1
+# Template waypoints set these themselves rather than use the folder's
+TEMPLATE_WAYPOINT_OVERRIDES = (
+    "wpml:useGlobalHeight",
+    "wpml:useGlobalSpeed",
+    "wpml:useGlobalHeadingParam",
+    "wpml:useGlobalTurnParam",
+)
 
 
 def take_photo_action(
@@ -341,12 +348,32 @@ def create_photo_interval_group(
     return group
 
 
+def add_template_waypoint_settings(placemark_el: Element, height: str):
+    """Give a template waypoint its own height, speed, heading and turn."""
+    for tag in ("wpml:ellipsoidHeight", "wpml:height"):
+        ET.SubElement(placemark_el, tag).text = height
+    for tag in TEMPLATE_WAYPOINT_OVERRIDES:
+        ET.SubElement(placemark_el, tag).text = "0"
+
+
+def add_template_settings(folder: Element, global_height):
+    """The waypoint template header Pilot 2 needs to import a route."""
+    coordinate_sys = ET.SubElement(folder, "wpml:waylineCoordinateSysParam")
+    ET.SubElement(coordinate_sys, "wpml:coordinateMode").text = "WGS84"
+    ET.SubElement(coordinate_sys, "wpml:heightMode").text = "relativeToStartPoint"
+    ET.SubElement(folder, "wpml:globalHeight").text = str(global_height)
+    ET.SubElement(folder, "wpml:gimbalPitchMode").text = "manual"
+    heading = ET.SubElement(folder, "wpml:globalWaypointHeadingParam")
+    ET.SubElement(heading, "wpml:waypointHeadingMode").text = "followWayline"
+
+
 def create_placemark(
     placemark,
     final_index: int,
     lens_index: str | None,
     photo_spacing: float | None,
     turn_damping: float,
+    template: bool = False,
 ):
     """Build Placemark element with gimbal/photo actions depending on waypoint properties."""
     try:
@@ -371,8 +398,11 @@ def create_placemark(
     wpml_index = ET.SubElement(placemark_el, "wpml:index")
     wpml_index.text = str(index)
 
-    execute_height_elem = ET.SubElement(placemark_el, "wpml:executeHeight")
-    execute_height_elem.text = str(execute_height)
+    if template:
+        add_template_waypoint_settings(placemark_el, execute_height)
+    else:
+        execute_height_elem = ET.SubElement(placemark_el, "wpml:executeHeight")
+        execute_height_elem.text = str(execute_height)
 
     waypoint_speed_elem = ET.SubElement(placemark_el, "wpml:waypointSpeed")
     waypoint_speed_elem.text = str(waypoint_speed)
@@ -551,23 +581,37 @@ def create_mission_config(global_height, drone_type: DroneType):
     return mission_config
 
 
-def create_folder(placemarks, drone_type: DroneType, flight_mode: FlightMode):
+def create_folder(
+    placemarks,
+    global_height,
+    drone_type: DroneType,
+    flight_mode: FlightMode,
+    template: bool = False,
+):
+    """The waylines.wpml route, or with template the same route as template.kml."""
     folder = ET.Element("Folder")
+
+    if template:
+        template_type = ET.SubElement(folder, "wpml:templateType")
+        template_type.text = "waypoint"
 
     template_id = ET.SubElement(folder, "wpml:templateId")
     template_id.text = "0"
 
-    execute_height_mode = ET.SubElement(folder, "wpml:executeHeightMode")
-    execute_height_mode.text = "relativeToStartPoint"
+    if template:
+        add_template_settings(folder, global_height)
+    else:
+        execute_height_mode = ET.SubElement(folder, "wpml:executeHeightMode")
+        execute_height_mode.text = "relativeToStartPoint"
 
-    wayline_id = ET.SubElement(folder, "wpml:waylineId")
-    wayline_id.text = "0"
+        wayline_id = ET.SubElement(folder, "wpml:waylineId")
+        wayline_id.text = "0"
 
-    distance = ET.SubElement(folder, "wpml:distance")
-    distance.text = "0"
+        distance = ET.SubElement(folder, "wpml:distance")
+        distance.text = "0"
 
-    duration = ET.SubElement(folder, "wpml:duration")
-    duration.text = "0"
+        duration = ET.SubElement(folder, "wpml:duration")
+        duration.text = "0"
 
     # NOTE this setting ensure we fly in a straight line & stop at the waypoint
     # NOTE not sure these settings work, so we set per point instead
@@ -587,14 +631,20 @@ def create_folder(placemarks, drone_type: DroneType, flight_mode: FlightMode):
     if photo_spacing is not None:
         first_properties = placemarks[0]["properties"]
         auto_flight_speed.text = str(first_properties["speed"])
-        create_start_action_group(folder, first_properties["gimbal_angle"])
+        if not template:
+            create_start_action_group(folder, first_properties["gimbal_angle"])
         turn_dampings = turn_damping_distances(placemarks)
 
     final_placemark_index = len(placemarks) - 1
     lens_index = DRONE_PARAMS[drone_type].get("DJI_LENS_INDEX")
     for placemark, turn_damping in zip(placemarks, turn_dampings, strict=True):
         placemark = create_placemark(
-            placemark, final_placemark_index, lens_index, photo_spacing, turn_damping
+            placemark,
+            final_placemark_index,
+            lens_index,
+            photo_spacing,
+            turn_damping,
+            template,
         )
         folder.append(placemark)
 
@@ -621,7 +671,7 @@ def create_xml(
     flight_mode: FlightMode = FlightMode.WAYLINES,
 ):
     mission_config = create_mission_config(global_height, drone_type)
-    folder = create_folder(placemarks, drone_type, flight_mode)
+    folder = create_folder(placemarks, global_height, drone_type, flight_mode)
     kml = create_kml(mission_config, folder)
     wpml = ET.tostring(kml, encoding="UTF-8", xml_declaration=True)
 
@@ -631,6 +681,16 @@ def create_xml(
     output_file_name = resolve_output_path(output_file_path, suffix=".kmz")
 
     with zipfile.ZipFile(output_file_name, "w") as kmz:
+        # Pilot 2 rejects a KMZ without the template it would have written itself
+        if DRONE_PARAMS[drone_type]["DJI_APP"] == DjiApp.PILOT_2:
+            template_folder = create_folder(
+                placemarks, global_height, drone_type, flight_mode, template=True
+            )
+            template = create_kml(mission_config, template_folder)
+            kmz.writestr(
+                "wpmz/template.kml",
+                ET.tostring(template, encoding="UTF-8", xml_declaration=True),
+            )
         kmz.writestr("wpmz/waylines.wpml", wpml)
 
     return output_file_name
