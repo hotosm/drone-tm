@@ -1,3 +1,13 @@
+## 2026.16.2 (2026-12-01)
+
+### Fix
+
+- **flightplan**: small tweak to thermal drone flightplans - no optical imgs, defined in template file
+
+### Refactor
+
+- **frontend**: remove kml task area export, as it's confusing to users
+
 ## 2026.16.1 (2026-12-01)
 
 ### Feat
