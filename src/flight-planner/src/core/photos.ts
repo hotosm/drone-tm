@@ -1,7 +1,7 @@
 import ExifReader, { type ExpandedTags } from "exifreader";
 
 // EXIF and XMP sit in the first segments of a JPEG.
-const HEADER_BYTES = 256 * 1024;
+const HEADER_BYTES = 64 * 1024;
 const DEFAULT_ASPECT = 4 / 3;
 
 export interface PhotoInfo {
