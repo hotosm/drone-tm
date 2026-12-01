@@ -1,3 +1,21 @@
+## 2026.16.1 (2026-12-01)
+
+### Feat
+
+- **planner**: sort a card's photos into task folders
+
+### Fix
+
+- **planner**: avoid capturing optical imagery from mavic 3t, as it's not useful
+
+### Refactor
+
+- **planner**: share plural helper
+
+### Perf
+
+- **planner**: read 64kb photo headers, enough for exif and xmp
+
 ## 2026.16.0 (2026-11-30)
 
 ### Feat
