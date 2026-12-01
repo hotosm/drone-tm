@@ -813,7 +813,6 @@
   "drone_task_transfer_tools_hint": "Transfer dari laptop? Lihat caranya ↗",
   "drone_task_send_flightplan_controller": "Kirim rencana penerbangan langsung ke pengendali (eksperimental)",
   "drone_task_inspect_flightplan_geojson": "Periksa GeoJSON rencana penerbangan",
-  "drone_task_area_kml": "Area tugas sebagai KML",
   "drone_task_area_geojson": "Area tugas sebagai GeoJSON",
   "drone_task_open_flight_planner": "Buka di perencana penerbangan",
   "drone_task_manual_override_title": "Timpa status tugas secara manual",

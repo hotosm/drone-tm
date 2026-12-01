@@ -8,7 +8,6 @@ from app.db.enums import DEMSource
 from app.jaxa.jaxa_coordinates import get_covering_tiles
 from app.projects import project_logic, project_routes
 from app.projects.project_schemas import DbProject, ProjectIn
-from app.utils import geojson_to_kml
 from fastapi import HTTPException
 
 AOI = {
@@ -327,19 +326,3 @@ async def test_failed_dem_upload_rejects_uncovered_glo30_fallback(monkeypatch):
 
     assert error.value.status_code == 422
     db.commit.assert_not_awaited()
-
-
-def test_kml_export_keeps_every_disjoint_area():
-    square = AOI["features"][0]["geometry"]["coordinates"]
-    far_square = [[[lon + 5, lat] for lon, lat in square[0]]]
-    feature = {
-        "type": "Feature",
-        "properties": {},
-        "geometry": {"type": "MultiPolygon", "coordinates": [square, far_square]},
-    }
-
-    kml = geojson_to_kml({"type": "FeatureCollection", "features": [feature]})
-
-    assert kml.count("<Polygon>") == 2
-    assert kml.count("<Placemark>") == 1
-    assert "<MultiGeometry>" in kml

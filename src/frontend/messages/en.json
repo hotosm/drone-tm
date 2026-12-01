@@ -813,7 +813,6 @@
   "drone_task_transfer_tools_hint": "Transferring from a laptop? See how ↗",
   "drone_task_send_flightplan_controller": "Send flightplan directly to controller (experimental)",
   "drone_task_inspect_flightplan_geojson": "Inspect flightplan GeoJSON",
-  "drone_task_area_kml": "Task area as KML",
   "drone_task_area_geojson": "Task area as GeoJSON",
   "drone_task_open_flight_planner": "Open in Flight Planner",
   "drone_task_manual_override_title": "Manually override task status",

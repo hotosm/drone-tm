@@ -322,11 +322,8 @@ export function buildFlightPlannerUrl({
 }): string {
   const params = new URLSearchParams({
     project: projectId,
-    aoi: projectApiUrl(
-      projectId,
-      `/download-boundaries?task_id=${taskId}&split_area=true&export_type=geojson`,
-    ),
-    project_aoi: projectApiUrl(projectId, "/download-boundaries?export_type=geojson"),
+    aoi: projectApiUrl(projectId, `/download-boundaries?task_id=${taskId}&split_area=true`),
+    project_aoi: projectApiUrl(projectId, "/download-boundaries"),
     params: projectApiUrl(projectId, `/flightplanner-params?task_id=${taskId}`),
   });
   if (projectName) params.set("project_name", projectName);
@@ -338,8 +335,8 @@ export function buildFlightPlannerUrl({
 export function buildFlightPlannerSeedUrl(projectId: string, projectName?: string): string {
   const params = new URLSearchParams({
     project: projectId,
-    tasks: projectApiUrl(projectId, "/download-boundaries?split_area=true&export_type=geojson"),
-    project_aoi: projectApiUrl(projectId, "/download-boundaries?export_type=geojson"),
+    tasks: projectApiUrl(projectId, "/download-boundaries?split_area=true"),
+    project_aoi: projectApiUrl(projectId, "/download-boundaries"),
     params: projectApiUrl(projectId, "/flightplanner-params"),
   });
   if (projectName) params.set("project_name", projectName);

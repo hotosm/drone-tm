@@ -168,41 +168,9 @@ const DroneOperatorDescriptionBox = () => {
     window.URL.revokeObjectURL(url);
   };
 
-  const downloadTaskAreaKml = () => {
-    fetch(
-      `${API_URL}/projects/${projectId}/download-boundaries?&task_id=${taskId}&split_area=true&export_type=kml`,
-      {
-        method: "GET",
-        headers: { "Access-token": Token || "" },
-        credentials: "include",
-      },
-    )
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(
-            m.drone_task_network_response_error({
-              statusText: response.statusText,
-            }),
-          );
-        }
-        return response.blob();
-      })
-      .then((blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `task_area-${projectSlug}-${taskIndex}.kml`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.URL.revokeObjectURL(url);
-      })
-      .catch((error) => toast.error(m.drone_task_download_error({ error: `${error}` })));
-  };
-
   const downloadTaskAreaGeojson = () => {
     fetch(
-      `${API_URL}/projects/${projectId}/download-boundaries?&task_id=${taskId}&split_area=true&export_type=geojson`,
+      `${API_URL}/projects/${projectId}/download-boundaries?task_id=${taskId}&split_area=true`,
       {
         method: "GET",
         headers: { "Access-token": Token || "" },
@@ -359,19 +327,6 @@ const DroneOperatorDescriptionBox = () => {
                 >
                   {"🔎 "}
                   {m.drone_task_inspect_flightplan_geojson()}
-                </div>
-                <div
-                  className="naxatw-cursor-pointer naxatw-px-3 naxatw-py-2 hover:naxatw-bg-redlight"
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={() => downloadTaskAreaKml()}
-                  onClick={() => {
-                    downloadTaskAreaKml();
-                    setShowDownloadOptions(false);
-                  }}
-                >
-                  {"📍 "}
-                  {m.drone_task_area_kml()}
                 </div>
                 <div
                   className="naxatw-cursor-pointer naxatw-px-3 naxatw-py-2 hover:naxatw-bg-redlight"

@@ -279,10 +279,11 @@ const IndividualProject = () => {
   };
 
   const downloadProjectTaskGeojson = () => {
-    fetch(
-      `${API_URL}/projects/${projectData?.id}/download-boundaries?split_area=true&export_type=geojson`,
-      { method: "GET", headers: { "Access-token": Token || "" }, credentials: "include" },
-    )
+    fetch(`${API_URL}/projects/${projectData?.id}/download-boundaries?split_area=true`, {
+      method: "GET",
+      headers: { "Access-token": Token || "" },
+      credentials: "include",
+    })
       .then((response) => {
         if (!response.ok) {
           throw new Error(`Network response was ${response.statusText}`);
