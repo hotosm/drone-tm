@@ -30,6 +30,7 @@ import {
   escapeHtml,
   infoPanel,
   option,
+  plural,
   stat,
   successPanel,
   warningPanel,
@@ -161,10 +162,6 @@ function feature(geometry: GeoJSON.Geometry, properties = {}): GeoJSON.Feature {
 /** Rounds up so a small hole never reads as 0%. */
 function percent(share: number): string {
   return `${Math.ceil(share * 100)}%`;
-}
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
 function missedTotal(coverage: Coverage): number {

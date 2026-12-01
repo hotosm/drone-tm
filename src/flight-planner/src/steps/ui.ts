@@ -5,6 +5,10 @@ export function escapeHtml(value: string): string {
   );
 }
 
+export function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
 export function option(value: string, label: string, selected: boolean): string {
   return `<wa-option value="${escapeHtml(value)}" ${selected ? "selected" : ""}>${escapeHtml(label)}</wa-option>`;
 }
