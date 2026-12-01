@@ -1271,6 +1271,7 @@ wa-details::part(content) {
   pointer-events: none;
 }
 
+#sort-status,
 #check-status {
   display: flex;
   flex-direction: column;

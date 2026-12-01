@@ -166,6 +166,7 @@ describe("estimateAglM", () => {
       aspect: 4 / 3,
       takenAt: "",
       zoomRatio: null,
+      cameraSerial: null,
     };
     return { ...base, lon: photoLon, lat: photoLat, heightM };
   }

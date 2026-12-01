@@ -16,6 +16,8 @@ export interface PhotoInfo {
   aspect: number;
   takenAt: string;
   zoomRatio: number | null;
+  /** Tells apart aircraft flying at the same time. */
+  cameraSerial: string | null;
 }
 
 function xmpNumber(tags: ExpandedTags, key: string): number | null {
@@ -27,6 +29,12 @@ function digitalZoomRatio(tags: ExpandedTags): number | null {
   const ratio = tags.exif?.DigitalZoomRatio?.value;
   if (!ratio || !ratio[1]) return null;
   return ratio[0] / ratio[1];
+}
+
+/** exifreader reads BodySerialNumber but leaves it out of its types. */
+function cameraSerial(tags: ExpandedTags): string | null {
+  const exif = tags.exif as Record<string, { description?: string } | undefined> | undefined;
+  return exif?.BodySerialNumber?.description || null;
 }
 
 /** Null without GPS. */
@@ -49,6 +57,7 @@ export function photoFromTags(name: string, tags: ExpandedTags): PhotoInfo | nul
     aspect: aspect || DEFAULT_ASPECT,
     takenAt: tags.exif?.DateTimeOriginal?.description ?? "",
     zoomRatio: digitalZoomRatio(tags),
+    cameraSerial: cameraSerial(tags),
   };
 }
 

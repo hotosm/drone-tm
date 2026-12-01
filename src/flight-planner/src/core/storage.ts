@@ -85,7 +85,6 @@ class OpfsBackend implements StorageBackend {
     const dir = await this.dir(segments, false);
     if (!dir) return [];
     const out: string[] = [];
-    // @ts-expect-error - async iteration over directory handles is not in lib.dom yet
     for await (const [name] of dir.entries()) out.push(name);
     return out.sort();
   }

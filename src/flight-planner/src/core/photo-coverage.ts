@@ -216,7 +216,7 @@ function verdictFor(evidence: Evidence): Verdict {
 }
 
 /** EXIF "2026:11:20 10:00:00", in camera local time. */
-function exifSeconds(text: string): number | null {
+export function exifSeconds(text: string): number | null {
   const match = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(text);
   if (!match) return null;
   const [year, month, day, hour, minute, second] = match.slice(1).map(Number);

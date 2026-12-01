@@ -66,6 +66,7 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL("index.html", import.meta.url)),
         check: fileURLToPath(new URL("check.html", import.meta.url)),
+        sort: fileURLToPath(new URL("sort.html", import.meta.url)),
       },
       // Circular chunks can evaluate against uninitialised bindings at startup.
       onwarn(warning, defaultHandler) {

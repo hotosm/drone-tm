@@ -32,6 +32,14 @@ describe("photoFromTags", () => {
     expect(photoFromTags("x.jpg", tags)?.zoomRatio).toBeNull();
   });
 
+  it("reads the camera serial that tells aircraft apart", () => {
+    const tags = {
+      gps: { Latitude: 27.7, Longitude: 85.3 },
+      exif: { BodySerialNumber: { description: "1ZNBJ7R00C00X1" } },
+    } as unknown as ExpandedTags;
+    expect(photoFromTags("x.jpg", tags)?.cameraSerial).toBe("1ZNBJ7R00C00X1");
+  });
+
   it("skips a photo without GPS", () => {
     expect(photoFromTags("x.jpg", {} as ExpandedTags)).toBeNull();
   });
