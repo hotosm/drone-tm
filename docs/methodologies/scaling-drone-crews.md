@@ -163,55 +163,45 @@ experience, and we had to recall them once for extra training.
 
 - Each drone crew gives the SD card in their drone to
   the data manager.
-- The data is **copied** from the SD card onto the local processing
-  laptop. Check the photo count matches before formatting the card.
-- Run a quick QA/QC check on the photos with the
-  [coverage checker](https://drone.hotosm.org/plan/check.html). It's a rough
-  check: if coverage looks good, the task is done. It flags missed photos,
-  gaps in coverage, and photos taken with the wrong zoom (from nudging the
-  wheel on the controller).
-- Don't rely on the 'date modified' of the _copied_ files. A QGIS plugin to
-  sort the photos into tasks is coming. Until then, copy one task at a time
-  from the SD card, using the 'date modified' from the file on the SD card
-  to identify where each task's block of photos starts and ends.
-- The recorded flight times for each task number are also given to the
-  data manager, and ideally stored in a `.txt` file alongside the
-  flight images.
+- The data manager **copies** the photos from the SD card onto the local
+  processing laptop, checks the photo count matches, and only then deletes
+  them from the SD card.
 
-### C2. (Optional) Sort the flights into directories
+### C2. (Optional) Sort the photos into tasks
 
-- Using the timestamps on the images (date modified), gaps between image capture,
-  and the recorded flight times, it's possible to correlate each block of photos
-  to a specific task captured.
-- Place each block of photos into a subdirectory:
+- If you need a local archive of the imagery (e.g. on government servers,
+  or a backup hard drive), sort the photos into task folders with the
+  [DroneTM sorter](https://drone.hotosm.org/plan/sort.html).
+- It takes a folder of photos and splits them into a subfolder per task.
+  A flight that matches no task gets a folder named by its start time:
 
 ```sh
-/
-└── <project_id>/
-    └── <task_id>/
-        ├── image_001.jpeg
-        ├── image_002.jpeg
-        ├── image_003.jpeg
-        └── ...
+<photos_folder>/
+├── task-1/
+│   ├── DJI_0001.JPG
+│   ├── DJI_0002.JPG
+│   └── ...
+├── task-2/
+│   └── ...
+└── flight-2026-11-16_1351/
+    └── ...
 ```
 
-!!! note
+- It only needs internet to load the first time. Sorting works offline,
+  and no imagery is uploaded.
 
-    Sorting by hand before uploading is what we do now. Two other options:
+### C3. Check each task
 
-    - If your internet is ok, just upload to DroneTM first, and everything will be
-      handled for you. In time, getting images back out of DroneTM will be easier.
-    - A QGIS plugin to sort imagery locally, for low bandwidth areas. This
-      pairs well with processing on local laptops.
+- Run a quick QA/QC of each task area with the
+  [coverage checker](https://drone.hotosm.org/plan/check.html). It flags
+  gaps in coverage and photos taken with the wrong zoom (from nudging the
+  wheel on the controller), so the team knows quickly if a reflight is
+  needed.
 
-### C3. Continue the DroneTM workflows with the imagery
+### C4. Upload to DroneTM
 
-**Option 1**: process each task's worth of imagery on the local processing
-laptop with OpenDroneMap / WebODM, keeping the outputs (orthophoto, DSM, DTM) sorted
-by day of capture.
-
-**Option 2**: upload all of the imagery to DroneTM, then handle the processing
-of tasks (and the whole project) on the platform.
+- Upload all the imagery to DroneTM overnight, for final QA/QC and
+  processing of tasks (and the whole project) on the platform.
 
 !!! tip
 
@@ -223,14 +213,6 @@ of tasks (and the whole project) on the platform.
 
 - Hold a short debrief at the end of each day, to pick up any problems from
   the operators early.
-- Load each task's photos into QGIS (ImportPhotos plugin) and check they all fall inside the task
-  area.
-- Upload the day's imagery to DroneTM if you can. Its built-in quality
-  checks can flag problem flights sooner.
 - If a flight has gaps or distorted images, the operator goes out to **fly that task again**,
   the same day if possible (it's easy to do this now,
   but difficult to request it in a few weeks time).
-- For Bo, we used a slightly modified workflow outside of DroneTM.
-  As the platform improves, it would be preferable to use DroneTM
-  for all these tasks, but also remain flexible depending on what each
-  project demands.
