@@ -145,6 +145,8 @@ experience, and we had to recall them once for extra training.
   block the signal between the controller and the drone.
 - Capture the imagery and return the drone.
 - Go through the post-flight checklist.
+- Cross the task off on the paper map. It's quick, and makes progress
+  easy to see.
 - If possible, start charging the battery as soon as the drone returns,
   using power banks in the field.
 - One person should conduct the flight, while the other person
@@ -216,3 +218,12 @@ experience, and we had to recall them once for extra training.
 - If a flight has gaps or distorted images, the operator goes out to **fly that task again**,
   the same day if possible (it's easy to do this now,
   but difficult to request it in a few weeks time).
+
+## E: The next city
+
+- For the next city, send the most experienced pilots from the last
+  project, paying their per-diem and lodging.
+- This is probably as cost efficient as the extra time spent training a
+  new crew from scratch.
+- The experienced pilots pass on methods and tips to the new crew, and
+  teaching it helps solidify their own knowledge.
