@@ -17,6 +17,15 @@ var START_HOVER_SECONDS = 1;
 // Pilot 2's own defaults
 var PILOT_2_TAKEOFF_SECURITY_HEIGHT_M = 20;
 var PILOT_2_TRANSITIONAL_SPEED = 15;
+// As in Pilot 2's own exports, ahead of the imageFormat lenses
+var PILOT_2_PAYLOAD_PARAMS = [
+    ["payloadPositionIndex", "0"],
+    ["dewarpingEnable", "0"],
+    ["returnMode", "singleReturnFirst"],
+    ["samplingRate", "240000"],
+    ["scanningMode", "nonRepetitive"],
+    ["modelColoringEnable", "0"]
+];
 
 // Build WPML XML string for DJI flight controller
 // Uses string concatenation since QML JS has no XML DOM API
@@ -91,6 +100,8 @@ function createDocument(placemarks, globalHeight, droneType, flightMode, templat
         xml += placemark(features[i], lines, lensIndex, photoSpacing, turnDamping, template);
     }
 
+    if (template) xml += payloadParam(lensIndex);
+
     xml += '    </Folder>\n';
     xml += '  </Document>\n';
     xml += '</kml>\n';
@@ -138,6 +149,18 @@ function templateSettings(globalHeight) {
     xml += '      <wpml:globalWaypointHeadingParam>\n';
     xml += '        <wpml:waypointHeadingMode>followWayline</wpml:waypointHeadingMode>\n';
     xml += '      </wpml:globalWaypointHeadingParam>\n';
+    return xml;
+}
+
+// Pilot 2 shoots the template's imageFormat lenses, not each action's
+function payloadParam(lensIndex) {
+    var xml = '      <wpml:payloadParam>\n';
+    for (var i = 0; i < PILOT_2_PAYLOAD_PARAMS.length; i++) {
+        var tag = PILOT_2_PAYLOAD_PARAMS[i][0];
+        xml += '        <wpml:' + tag + '>' + PILOT_2_PAYLOAD_PARAMS[i][1] + '</wpml:' + tag + '>\n';
+    }
+    xml += '        <wpml:imageFormat>' + lensIndex + '</wpml:imageFormat>\n';
+    xml += '      </wpml:payloadParam>\n';
     return xml;
 }
 

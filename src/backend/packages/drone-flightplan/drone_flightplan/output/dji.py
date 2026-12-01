@@ -56,6 +56,15 @@ TEMPLATE_WAYPOINT_OVERRIDES = (
     "wpml:useGlobalHeadingParam",
     "wpml:useGlobalTurnParam",
 )
+# As in Pilot 2's own exports, ahead of the imageFormat lenses
+PILOT_2_PAYLOAD_PARAMS = (
+    ("wpml:payloadPositionIndex", "0"),
+    ("wpml:dewarpingEnable", "0"),
+    ("wpml:returnMode", "singleReturnFirst"),
+    ("wpml:samplingRate", "240000"),
+    ("wpml:scanningMode", "nonRepetitive"),
+    ("wpml:modelColoringEnable", "0"),
+)
 
 
 def take_photo_action(
@@ -388,6 +397,14 @@ def add_template_settings(folder: Element, global_height):
     ET.SubElement(heading, "wpml:waypointHeadingMode").text = "followWayline"
 
 
+def add_payload_param(folder: Element, lens_index: str):
+    """Pilot 2 shoots the template's imageFormat lenses, not each action's."""
+    payload_param = ET.SubElement(folder, "wpml:payloadParam")
+    for tag, value in PILOT_2_PAYLOAD_PARAMS:
+        ET.SubElement(payload_param, tag).text = value
+    ET.SubElement(payload_param, "wpml:imageFormat").text = lens_index
+
+
 def create_placemark(
     placemark,
     lines: list[tuple[int, int]],
@@ -672,6 +689,9 @@ def create_folder(
             template,
         )
         folder.append(placemark)
+
+    if template:
+        add_payload_param(folder, lens_index)
 
     return folder
 

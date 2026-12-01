@@ -167,6 +167,11 @@ def test_dji_mavic_3t_plans_name_the_drone_and_payload(
     assert wpml.count(f"<wpml:payloadLensIndex>{lenses}</wpml:payloadLensIndex>") == 3
     assert "<wpml:useGlobalPayloadLensIndex>0</wpml:useGlobalPayloadLensIndex>" in wpml
 
+    with zipfile.ZipFile(kmz_path) as kmz:
+        template = ET.fromstring(kmz.read("wpmz/template.kml"))
+    # Pilot 2 builds the route from the template, so this picks the lenses
+    assert _texts(template, ".//wpml:payloadParam/wpml:imageFormat") == [lenses]
+
 
 def test_resolve_output_path_creates_missing_parent_directories(tmp_path):
     target = str(tmp_path / "does" / "not" / "exist" / "mission.csv")
