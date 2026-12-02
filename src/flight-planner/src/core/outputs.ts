@@ -1,4 +1,8 @@
-import { POTENSIC_EVE_MAX_WAYPOINTS, exceedsEveWaypointLimit, type PotensicOptions } from "./potensic";
+import {
+  POTENSIC_EVE_MAX_WAYPOINTS,
+  exceedsEveWaypointLimit,
+  type PotensicOptions,
+} from "./potensic";
 import {
   createKmz,
   createPotensicV2IosJson,
