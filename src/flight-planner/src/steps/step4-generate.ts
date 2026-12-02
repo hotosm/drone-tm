@@ -7,7 +7,6 @@ import { DRONE_CHOICES } from "../core/qfield";
 import {
   buildOutputs,
   buildPlanBundle,
-  POTENSIC_EVE_MAX_WAYPOINTS,
   byteSize,
   planLabel,
   download,
@@ -16,7 +15,12 @@ import {
 } from "../core/outputs";
 import type { PlanDem } from "../core/storage";
 import type { DroneTypeKey } from "../core/types";
-import { potensicAppForDrone } from "../core/params";
+import {
+  POTENSIC_EVE_MAX_WAYPOINTS,
+  exceedsEveWaypointLimit,
+  potensicAppForDrone,
+  type PotensicAppKey,
+} from "../core/potensic";
 import { coachLead } from "../tutorial";
 import { errorPanel, escapeHtml, infoPanel, option } from "./ui";
 
@@ -53,13 +57,13 @@ function droneLabel(key: string): string {
 }
 
 // Drone and takeoff often change per flight, so they can be changed right here.
-function flightSetup(params: PlanParams): string {
+function flightSetup(params: PlanParams, potensicApp: PotensicAppKey): string {
   const takeoff = params.takeoffPoint
     ? `${params.takeoffPoint.lat.toFixed(5)}, ${params.takeoffPoint.lon.toFixed(5)}`
     : "Not set. Take off at the green ring, in the middle of the area.";
   const droneChoice =
     params.droneType === "POTENSIC_ATOM_2"
-      ? `${params.droneType}_${params.potensicApp}`
+      ? `${params.droneType}_${potensicApp}`
       : params.droneType;
   const droneChoices = DRONE_CHOICES.flatMap((choice) =>
     choice.value === "POTENSIC_ATOM_2"
@@ -125,7 +129,7 @@ export const step4: Step = {
     if (!result) {
       return `
         ${coachLead("generate")}
-        ${flightSetup(params)}
+        ${flightSetup(params, ctx.state.potensicApp)}
         <div class="step-actions">
           <wa-button id="generate" variant="brand" size="l" class="grow">
             <wa-icon slot="start" name="wand-magic-sparkles"></wa-icon> Generate flightplan
@@ -183,11 +187,11 @@ export const step4: Step = {
         : "";
 
     const eveWaypointCount = result.waypoints.features.length;
-    const exceedsEveWaypointLimit =
+    const eveOverLimit =
       params.droneType === "POTENSIC_ATOM_2" &&
-      params.potensicApp === "ios" &&
-      eveWaypointCount > POTENSIC_EVE_MAX_WAYPOINTS;
-    const eveWaypointWarning = exceedsEveWaypointLimit
+      ctx.state.potensicApp === "ios" &&
+      exceedsEveWaypointLimit(result.waypoints);
+    const eveWaypointWarning = eveOverLimit
       ? `<wa-callout variant="warning" appearance="outlined">
            <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
            <strong>Atom 2 (iOS) download disabled: ${eveWaypointCount} waypoints exceeds the ${POTENSIC_EVE_MAX_WAYPOINTS}-waypoint limit.</strong>
@@ -197,26 +201,20 @@ export const step4: Step = {
 
     return `
       ${coachLead("generate")}
-      ${flightSetup(params)}
+      ${flightSetup(params, ctx.state.potensicApp)}
 
       <div class="stat-row">
         <div class="stat"><span class="stat-label">Waypoints</span>
           <span class="stat-value">${result.waypoints.features.length}</span></div>
         <div class="stat"><span class="stat-label">Photos</span>
-          <span class="stat-value">${params.flightMode === "waylines" ? "~" : ""}${
-            result.photos
-          }</span></div>
+          <span class="stat-value">${params.flightMode === "waylines" ? "~" : ""}${result.photos}</span></div>
         <div class="stat"><span class="stat-label">Flight time</span>
-          <span class="stat-value">${escapeHtml(
-            minutes(result.estimatedFlightTimeMinutes),
-          )}</span></div>
+          <span class="stat-value">${escapeHtml(minutes(result.estimatedFlightTimeMinutes))}</span></div>
       </div>
 
       <div class="stat-row">
         <div class="stat"><span class="stat-label">Altitude</span>
-          <span class="stat-value">${
-            altMin === altMax ? `${altMin} m` : `${altMin}-${altMax} m`
-          }</span></div>
+          <span class="stat-value">${altMin === altMax ? `${altMin} m` : `${altMin}-${altMax} m`}</span></div>
         <div class="stat"><span class="stat-label">Speed</span>
           <span class="stat-value">${result.parameters.ground_speed} m/s</span></div>
         <div class="stat"><span class="stat-label">Terrain</span>
@@ -276,7 +274,11 @@ export const step4: Step = {
         const result = buildPlan(aoi.ring, params, sampler);
         ctx.state.result = result;
         ctx.state.meta.generatedAt ??= new Date().toISOString();
-        outputs = buildOutputs(result, params, ctx.state.meta);
+        outputs = buildOutputs(
+          result,
+          { ...params, potensicApp: ctx.state.potensicApp },
+          ctx.state.meta,
+        );
 
         ctx.map.showPlan(result.waypoints, result.flightpath, dem.sampler);
         ctx.map.fitBbox(aoi.bbox);
@@ -314,7 +316,7 @@ export const step4: Step = {
             : null;
       const nextDroneType = atom2Platform ? "POTENSIC_ATOM_2" : (drone.value as DroneTypeKey);
       ctx.state.params.droneType = nextDroneType;
-      ctx.state.params.potensicApp = potensicAppForDrone(nextDroneType, atom2Platform ?? "android");
+      ctx.state.potensicApp = potensicAppForDrone(nextDroneType, atom2Platform ?? "android");
       void run();
     });
 

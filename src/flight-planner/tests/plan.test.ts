@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { DemSampler } from "../src/core/dem";
 import { DEFAULT_PARAMS, areaCentre, buildPlan, type PlanParams } from "../src/core/flightplan";
 import { createPotensicV2IosJson } from "../src/core/qfield";
-import { parseParams, potensicAppForDrone } from "../src/core/params";
+import { potensicAppForDrone } from "../src/core/potensic";
 import { buildOutputs } from "../src/core/outputs";
 import type { PlanMeta } from "../src/core/storage";
 
@@ -249,12 +249,11 @@ describe("buildOutputs", () => {
   it("writes all Eve fields and preserves real waypoint values and photo actions", () => {
     const eve = params({
       droneType: "POTENSIC_ATOM_2",
-      potensicApp: "ios",
       flightMode: "waypoints",
       terrainFollow: false,
     });
     const result = buildPlan(SMALL, eve, null);
-    const files = buildOutputs(result, eve, meta);
+    const files = buildOutputs(result, { ...eve, potensicApp: "ios" }, meta);
     expect(files[0].name).toBe("waypoints.json");
     expect(files[0].mime).toBe("application/json");
 
@@ -302,11 +301,10 @@ describe("buildOutputs", () => {
   it("keeps the Android Atom 2 ZIP output unchanged when Android is selected", () => {
     const android = params({
       droneType: "POTENSIC_ATOM_2",
-      potensicApp: "android",
       terrainFollow: false,
     });
     const result = buildPlan(SMALL, android, null);
-    const files = buildOutputs(result, android, meta);
+    const files = buildOutputs(result, { ...android, potensicApp: "android" }, meta);
     expect(files[0].name).toMatch(/_potensic\.zip$/);
     const zip = new Uint8Array(files[0].data as ArrayBuffer);
     expect([...zip.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
@@ -315,7 +313,6 @@ describe("buildOutputs", () => {
   it("blocks the Eve mission download above 200 waypoints", () => {
     const eve = params({
       droneType: "POTENSIC_ATOM_2",
-      potensicApp: "ios",
       terrainFollow: false,
     });
     const result = buildPlan(SMALL, eve, null);
@@ -327,7 +324,7 @@ describe("buildOutputs", () => {
         features: Array.from({ length: 201 }, () => first),
       },
     };
-    const files = buildOutputs(oversized, eve, meta);
+    const files = buildOutputs(oversized, { ...eve, potensicApp: "ios" }, meta);
     expect(files[0].disabled).toBe(true);
     expect(files[0].hint).toMatch(/download disabled/i);
   });
@@ -335,7 +332,6 @@ describe("buildOutputs", () => {
   it("rejects Eve speeds outside the inclusive 0.1 to 30 m/s range", () => {
     const eve = params({
       droneType: "POTENSIC_ATOM_2",
-      potensicApp: "ios",
       terrainFollow: false,
     });
     const result = buildPlan(SMALL, eve, null);
@@ -352,15 +348,5 @@ describe("potensicAppForDrone", () => {
     expect(potensicAppForDrone("POTENSIC_ATOM_2", "android")).toBe("android");
     expect(potensicAppForDrone("DJI_MINI_4_PRO", "ios")).toBe("android");
     expect(potensicAppForDrone("POTENSIC_ATOM_1", "ios")).toBe("android");
-  });
-
-  it("parseParams accepts Eve for the Atom 2 and rejects unknown apps", () => {
-    const eve = parseParams({ droneType: "POTENSIC_ATOM_2", potensicApp: "ios" });
-    expect(eve.potensicApp).toBe("ios");
-    const android = parseParams({ droneType: "DJI_MINI_4_PRO", potensicApp: "ios" });
-    expect(android.potensicApp).toBe("android");
-    expect(() => parseParams({ droneType: "POTENSIC_ATOM_2", potensicApp: "desktop" })).toThrow(
-      /Unknown Potensic app/,
-    );
   });
 });

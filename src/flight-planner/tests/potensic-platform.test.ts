@@ -10,7 +10,8 @@ function render(droneType: typeof DEFAULT_PARAMS.droneType, potensicApp: "androi
   return step4.render({
     state: {
       aoi: {},
-      params: { ...DEFAULT_PARAMS, droneType, potensicApp },
+      params: { ...DEFAULT_PARAMS, droneType },
+      potensicApp,
       dem: { skipped: true },
       result: null,
     },

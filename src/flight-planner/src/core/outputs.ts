@@ -1,3 +1,4 @@
+import { POTENSIC_EVE_MAX_WAYPOINTS, exceedsEveWaypointLimit, type PotensicOptions } from "./potensic";
 import {
   createKmz,
   createPotensicV2IosJson,
@@ -22,8 +23,6 @@ export interface OutputFile {
   hint: string;
   disabled?: boolean;
 }
-
-export const POTENSIC_EVE_MAX_WAYPOINTS = 200;
 
 function stamp(): string {
   return new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
@@ -50,7 +49,7 @@ export interface MissionRoute extends Pick<PlanResult, "waypoints" | "flightpath
 
 export function buildOutputs(
   result: MissionRoute,
-  params: Pick<PlanParams, "droneType" | "flightMode"> & { potensicApp?: PlanParams["potensicApp"] },
+  params: Pick<PlanParams, "droneType" | "flightMode"> & PotensicOptions,
   meta: PlanMeta,
 ): OutputFile[] {
   const base = baseName(meta);
@@ -58,7 +57,7 @@ export function buildOutputs(
 
   if (outputFormatFor(params.droneType) === "potensic") {
     if (params.potensicApp === "ios") {
-      const exceedsWaypointLimit = result.waypoints.features.length > POTENSIC_EVE_MAX_WAYPOINTS;
+      const exceedsWaypointLimit = exceedsEveWaypointLimit(result.waypoints);
       files.push({
         name: "waypoints.json",
         data: createPotensicV2IosJson(result.waypoints, result.parameters.ground_speed),
@@ -159,9 +158,7 @@ export function buildPlanBundle(
         "==========================\n\n" +
         `Plan:      ${planLabel(meta)}\n` +
         `Created:   ${meta.createdAt}\n` +
-        `DEM:       ${
-          meta.dem ? `${meta.dem.source}, ${meta.dem.width}x${meta.dem.height} px` : "none"
-        }\n\n` +
+        `DEM:       ${meta.dem ? `${meta.dem.source}, ${meta.dem.width}x${meta.dem.height} px` : "none"}\n\n` +
         "aoi.geojson    the flight area\n" +
         "params.json    the flight parameters, re-uploadable to the flight planner\n" +
         "dem.tif        the terrain the altitudes were sampled from, cropped to this area\n" +
