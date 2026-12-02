@@ -61,6 +61,45 @@ function ringCentre(ring: Array<[number, number]>): [number, number] {
   return [(minx + maxx) / 2, (miny + maxy) / 2];
 }
 
+const PRECISE_FIX: PositionOptions = {
+  enableHighAccuracy: true,
+  timeout: 15_000,
+  maximumAge: 30_000,
+};
+const QUICK_FIX: PositionOptions = {
+  enableHighAccuracy: false,
+  timeout: 10_000,
+  maximumAge: 300_000,
+};
+// GeolocationPositionError codes.
+const PERMISSION_DENIED = 1;
+const POSITION_UNAVAILABLE = 2;
+
+function currentPosition(options: PositionOptions): Promise<{ lon: number; lat: number }> {
+  return new Promise((resolve, reject) =>
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => resolve({ lon: coords.longitude, lat: coords.latitude }),
+      reject,
+      options,
+    ),
+  );
+}
+
+function locateError(error: unknown): Error {
+  const code = (error as GeolocationPositionError).code;
+  if (code === PERMISSION_DENIED) {
+    return new Error(
+      "Location is blocked for this site. Allow it in the browser's site settings, or tap the map.",
+    );
+  }
+  if (code === POSITION_UNAVAILABLE) {
+    return new Error(
+      "Your device couldn't find its location. Turn on location services, or tap the map.",
+    );
+  }
+  return new Error("Finding your location took too long. Try again outside, or tap the map.");
+}
+
 const TERRAIN_SOURCE = "plan-dem-terrain";
 // MapLibre recommends a separate source for hillshade, so it can pick its own tiles.
 const HILLSHADE_SOURCE = "plan-dem-hillshade";
@@ -610,25 +649,28 @@ export function createMap(container: HTMLElement): MapController {
       return () => changeHandlers.delete(handler);
     },
 
-    locate() {
-      return new Promise((resolve, reject) => {
-        if (!navigator.geolocation) {
-          reject(new Error("This browser cannot report your location."));
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(
-          (position) => resolve({ lon: position.coords.longitude, lat: position.coords.latitude }),
-          (error) =>
-            reject(
-              new Error(
-                error.code === error.PERMISSION_DENIED
-                  ? "Location permission was refused. Tap the map to set takeoff instead."
-                  : "Could not get your location. Tap the map to set takeoff instead.",
-              ),
-            ),
-          { enableHighAccuracy: true, timeout: 10_000 },
+    async locate() {
+      if (!window.isSecureContext) {
+        throw new Error("Location only works over https. Tap the map to set takeoff instead.");
+      }
+      if (!navigator.geolocation) {
+        throw new Error(
+          "This browser cannot report your location. Tap the map to set takeoff instead.",
         );
-      });
+      }
+      try {
+        return await currentPosition(PRECISE_FIX);
+      } catch (error) {
+        if ((error as GeolocationPositionError).code === PERMISSION_DENIED) {
+          throw locateError(error);
+        }
+      }
+      // A GPS fix can take minutes indoors, under trees or from cold. The network estimate is faster.
+      try {
+        return await currentPosition(QUICK_FIX);
+      } catch (error) {
+        throw locateError(error);
+      }
     },
   };
 }
