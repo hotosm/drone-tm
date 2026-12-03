@@ -79,10 +79,9 @@ AERIAL_SFM_OPTIONS: list[dict[str, Any]] = [
 # Do not restore these retired performance flags:
 #
 #   matcher-neighbors            disables long-range matching rounds
-#   use-hybrid-bundle-adjustment limits adjustment to immediate neighbours
 #   auto-boundary                barely trims the shot hull due to its units
 #
-# Together they weakened global consistency on large surveys. Use an explicit
+# matcher-neighbors weakened global consistency on large surveys. Use an explicit
 # boundary to constrain output extent. See ScaleODM docs/testing-alternative-images.md.
 
 # Both NodeODM and ScaleODM accept an inline GeoJSON boundary.
@@ -764,6 +763,10 @@ def gps_grid_odm_options() -> list[dict[str, Any]]:
         # Correct motion skew from electronic rolling shutters. ODM uses a
         # camera-specific readout time when known and a 30 ms fallback otherwise.
         {"name": "rolling-shutter", "value": True},
+        # If photos can't all be joined into one model, keep only the largest piece.
+        # The rest would be placed by GPS alone, with inaccuracy / possible ghosting.
+        # Essentially for QA/QC, this gives us holes / gaps, instead "trying it's best".
+        {"name": "sfm-no-partial", "value": True},
     ]
 
 
@@ -836,6 +839,9 @@ async def process_all_drone_images(
                 # GLB export for the drone-mesh viewer (mesh_glb_url). The OBJ
                 # still feeds the obj2tiles 3D Tiles pipeline as before.
                 {"name": "gltf", "value": True},
+                # Re-fit all camera positions every ~100 photos, not every photo, so
+                # processing time grows in line with photo count. Proven on 5k-image runs.
+                {"name": "use-hybrid-bundle-adjustment", "value": True},
             ]
             if FinalOutput.DIGITAL_SURFACE_MODEL in requested_outputs:
                 options.append({"name": "dsm", "value": True})
