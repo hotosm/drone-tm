@@ -84,6 +84,8 @@ subdirectory. While it is possible to use HTML in Markdown documents
 for tables and images, it is preferred to use the Markdown style as
 it's much easier to read.
 
+See a detailed guide on documentation contributions
+[here](https://docs.hotosm.org/become-a-contributor).
 
 ### Python environment
 
