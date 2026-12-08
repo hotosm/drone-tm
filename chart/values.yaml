@@ -251,6 +251,29 @@ qgis:
     initialDelaySeconds: 10
     periodSeconds: 10
 
+# Standalone flight log viewer on its own host, built from viewer/ in
+# https://github.com/spwoodcock/open-dronelog. No env or secrets needed.
+logViewer:
+  enabled: false
+  replicaCount: 1
+  image:
+    repository: ghcr.io/spwoodcock/open-dronelog/viewer
+    tag: "4.0.0"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    host: ""
+    tls: []
+
 podDisruptionBudget:
   backend:
     enabled: false

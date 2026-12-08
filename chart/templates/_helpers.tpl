@@ -89,6 +89,10 @@ Create the name of the qgis service
 {{- printf "%s-qgis" (include "drone-tm.fullname" .) }}
 {{- end }}
 
+{{- define "drone-tm.logViewer.fullname" -}}
+{{- printf "%s-log-viewer" (include "drone-tm.fullname" .) }}
+{{- end }}
+
 {{/*
 Name of the main app Secret containing env vars
 */}}

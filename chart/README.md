@@ -31,6 +31,18 @@ chart uses `ghcr.io/hotosm/qfield-project-packager:26.3` and leaves `qgis.enable
 
 The image is currently built and published from the `field-tm` git repository.
 
+## Flight Log Viewer
+
+Optional and disabled by default. Set `logViewer.enabled=true` to deploy a
+stateless page where users upload a drone flight log and inspect it (map
+replay, telemetry). It runs on its own host, set with `logViewer.ingress.host`.
+
+If you use ingress-nginx, raise `nginx.ingress.kubernetes.io/proxy-body-size`
+in `logViewer.ingress.annotations`, as log uploads go through the ingress.
+
+The image is built from `viewer/` in
+[spwoodcock/open-dronelog](https://github.com/spwoodcock/open-dronelog).
+
 ## Frontend Deployment
 
 Controlled by `frontend.mode`:

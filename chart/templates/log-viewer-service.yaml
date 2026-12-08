@@ -1,0 +1,19 @@
+{{- if .Values.logViewer.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "drone-tm.logViewer.fullname" . }}
+  labels:
+    {{- include "drone-tm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: log-viewer
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "drone-tm.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: log-viewer
+{{- end }}

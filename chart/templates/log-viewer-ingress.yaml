@@ -1,0 +1,32 @@
+{{- if and .Values.logViewer.enabled .Values.logViewer.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "drone-tm.logViewer.fullname" . }}
+  labels:
+    {{- include "drone-tm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: log-viewer
+  {{- with .Values.logViewer.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.logViewer.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.logViewer.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.logViewer.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "drone-tm.logViewer.fullname" . }}
+                port:
+                  name: http
+{{- end }}
