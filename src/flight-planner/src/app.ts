@@ -5,6 +5,7 @@ import type { PlanParams, PlanResult } from "./core/flightplan";
 import { DEFAULT_PARAMS } from "./core/flightplan";
 import { planLabel } from "./core/outputs";
 import { DRONE_CHOICES } from "./core/qfield";
+import type { PotensicAppKey } from "./core/potensic";
 import type { DroneTypeKey } from "./core/types";
 import {
   newPlanId,
@@ -26,6 +27,8 @@ export interface AppState {
   meta: PlanMeta;
   aoi: AoiResult | null;
   params: PlanParams;
+  /** Atom 2 export target; only used for the Potensic Eve outputs. */
+  potensicApp: PotensicAppKey;
   dem: {
     sampler: DemSampler | null;
     bytes: ArrayBuffer | null;
@@ -111,6 +114,7 @@ export function initialState(): AppState {
     },
     aoi: null,
     params: { ...DEFAULT_PARAMS, droneType: lastDrone() },
+    potensicApp: "android",
     dem: { ...NO_TERRAIN },
     storedUpload: null,
     projectBbox: null,

@@ -15,6 +15,12 @@ import {
 } from "../core/outputs";
 import type { PlanDem } from "../core/storage";
 import type { DroneTypeKey } from "../core/types";
+import {
+  POTENSIC_EVE_MAX_WAYPOINTS,
+  exceedsEveWaypointLimit,
+  potensicAppForDrone,
+  type PotensicAppKey,
+} from "../core/potensic";
 import { coachLead } from "../tutorial";
 import { errorPanel, escapeHtml, infoPanel, option } from "./ui";
 
@@ -51,13 +57,25 @@ function droneLabel(key: string): string {
 }
 
 // Drone and takeoff often change per flight, so they can be changed right here.
-function flightSetup(params: PlanParams): string {
+function flightSetup(params: PlanParams, potensicApp: PotensicAppKey): string {
   const takeoff = params.takeoffPoint
     ? `${params.takeoffPoint.lat.toFixed(5)}, ${params.takeoffPoint.lon.toFixed(5)}`
     : "Not set. Take off at the green ring, in the middle of the area.";
+  const droneChoice =
+    params.droneType === "POTENSIC_ATOM_2"
+      ? `${params.droneType}_${potensicApp}`
+      : params.droneType;
+  const droneChoices = DRONE_CHOICES.flatMap((choice) =>
+    choice.value === "POTENSIC_ATOM_2"
+      ? [
+          { value: "POTENSIC_ATOM_2_android", label: "Atom 2 (Android)" },
+          { value: "POTENSIC_ATOM_2_ios", label: "Atom 2 (iOS)" },
+        ]
+      : [choice],
+  );
   return `
-    <wa-select id="drone-type" label="Drone" value="${escapeHtml(params.droneType)}">
-      ${DRONE_CHOICES.map((c) => option(c.value, c.label, c.value === params.droneType)).join("")}
+    <wa-select id="drone-type" label="Drone" value="${escapeHtml(droneChoice)}">
+      ${droneChoices.map((c) => option(c.value, c.label, c.value === droneChoice)).join("")}
     </wa-select>
     <div class="downloads">
       <div class="download-row">
@@ -79,13 +97,14 @@ function minutes(value: number): string {
 
 // The first output is the mission for this drone. The rest are for checking or editing it.
 function downloadRow(file: OutputFile, index: number): string {
+  const disabled = file.disabled ? "disabled" : "";
   return `
     <div class="download-row">
       <div class="download-meta">
         <strong>${escapeHtml(file.label)}</strong>
         <span class="muted">${escapeHtml(file.hint)}</span>
       </div>
-      <wa-button data-download="${index}" appearance="outlined" size="s">
+      <wa-button data-download="${index}" appearance="outlined" size="s" ${disabled}>
         <wa-icon slot="start" name="download"></wa-icon>
         ${escapeHtml(formatBytes(byteSize(file.data)))}
       </wa-button>
@@ -110,7 +129,7 @@ export const step4: Step = {
     if (!result) {
       return `
         ${coachLead("generate")}
-        ${flightSetup(params)}
+        ${flightSetup(params, ctx.state.potensicApp)}
         <div class="step-actions">
           <wa-button id="generate" variant="brand" size="l" class="grow">
             <wa-icon slot="start" name="wand-magic-sparkles"></wa-icon> Generate flightplan
@@ -167,9 +186,22 @@ export const step4: Step = {
            </wa-callout>`
         : "";
 
+    const eveWaypointCount = result.waypoints.features.length;
+    const eveOverLimit =
+      params.droneType === "POTENSIC_ATOM_2" &&
+      ctx.state.potensicApp === "ios" &&
+      exceedsEveWaypointLimit(result.waypoints);
+    const eveWaypointWarning = eveOverLimit
+      ? `<wa-callout variant="warning" appearance="outlined">
+           <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+           <strong>Atom 2 (iOS) download disabled: ${eveWaypointCount} waypoints exceeds the ${POTENSIC_EVE_MAX_WAYPOINTS}-waypoint limit.</strong>
+           <p>Split the area into smaller missions. The Eve mission file is disabled below; the GeoJSON review files remain available.</p>
+         </wa-callout>`
+      : "";
+
     return `
       ${coachLead("generate")}
-      ${flightSetup(params)}
+      ${flightSetup(params, ctx.state.potensicApp)}
 
       <div class="stat-row">
         <div class="stat"><span class="stat-label">Waypoints</span>
@@ -192,6 +224,7 @@ export const step4: Step = {
       ${batteryCallout}
       ${noFlyReturnCallout}
       ${missingCallout}
+      ${eveWaypointWarning}
 
       ${checklistCard(ctx.state)}
 
@@ -241,7 +274,11 @@ export const step4: Step = {
         const result = buildPlan(aoi.ring, params, sampler);
         ctx.state.result = result;
         ctx.state.meta.generatedAt ??= new Date().toISOString();
-        outputs = buildOutputs(result, params, ctx.state.meta);
+        outputs = buildOutputs(
+          result,
+          { ...params, potensicApp: ctx.state.potensicApp },
+          ctx.state.meta,
+        );
 
         ctx.map.showPlan(result.waypoints, result.flightpath, dem.sampler);
         ctx.map.fitBbox(aoi.bbox);
@@ -271,7 +308,15 @@ export const step4: Step = {
 
     const drone = root.querySelector<HTMLElement & { value: string }>("#drone-type");
     drone?.addEventListener("change", () => {
-      ctx.state.params.droneType = drone.value as DroneTypeKey;
+      const atom2Platform =
+        drone.value === "POTENSIC_ATOM_2_ios"
+          ? "ios"
+          : drone.value === "POTENSIC_ATOM_2_android"
+            ? "android"
+            : null;
+      const nextDroneType = atom2Platform ? "POTENSIC_ATOM_2" : (drone.value as DroneTypeKey);
+      ctx.state.params.droneType = nextDroneType;
+      ctx.state.potensicApp = potensicAppForDrone(nextDroneType, atom2Platform ?? "android");
       void run();
     });
 
@@ -282,7 +327,7 @@ export const step4: Step = {
     for (const button of root.querySelectorAll<HTMLElement>("[data-download]")) {
       button.addEventListener("click", () => {
         const file = outputs[Number(button.dataset.download)];
-        if (!file) return;
+        if (!file || file.disabled) return;
         download(file);
         promptSiteChecks(ctx);
       });
