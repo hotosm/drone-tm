@@ -20,3 +20,48 @@
   background: var(--md-primary-fg-color--dark);
   text-decoration: none;
 }
+
+.mermaid-viewport {
+  border: 1px solid #615f66;
+  border-radius: 0.5rem;
+  margin: 1rem 0;
+  max-width: 100%;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 20rem;
+  background: #fff;
+  overflow: hidden;
+  box-sizing: border-box;
+  touch-action: none;
+  position: relative;
+}
+
+.mermaid-fullscreen {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0 0.4rem;
+  font-size: 1.2rem;
+  line-height: 1.5;
+  border: 1px solid #615f66;
+  border-radius: 0.25rem;
+  background: #fff;
+  cursor: pointer;
+}
+
+.mermaid-viewport:fullscreen {
+  border-radius: 0;
+}
+
+.mermaid-diagram {
+  height: 100%;
+  width: 100%;
+  max-width: 100%;
+}
+
+.mermaid-diagram > svg {
+  display: block;
+  height: 100%;
+  width: 100%;
+  max-width: 100%;
+}

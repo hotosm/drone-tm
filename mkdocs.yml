@@ -30,6 +30,9 @@ extra_css:
   - css/extra.css
   - css/timeline.css
 
+extra_javascript:
+  - javascripts/mermaid-diagrams.js
+
 markdown_extensions:
   - tables
   - toc:
@@ -41,7 +44,7 @@ markdown_extensions:
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
-          class: mermaid
+          class: mermaid-source
           format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.highlight
   - pymdownx.emoji:
@@ -119,7 +122,9 @@ nav:
           - Tech Decisions: decisions/README.md
           - Pre-Commit: https://docs.hotosm.org/dev-guide/repo-management/pre-commit/
           - Versioning: https://docs.hotosm.org/dev-guide/repo-management/version-control/#creating-releases
-      - Architecture: dev/architecture.md
+      - Architecture:
+          - Overview: dev/architecture.md
+          - Processing: dev/processing-architecture.md
       - Setup: dev/setup.md
       - Testing: dev/testing.md
       - Migrate to Kubernetes: dev/migrate-k8s.md

@@ -1,3 +1,9 @@
+## 2026.16.3 (2026-12-09)
+
+### Fix
+
+- **planner**: better gps usage in the field, quick fallback to network location
+
 ## 2026.16.2 (2026-12-01)
 
 ### Fix
