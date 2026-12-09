@@ -3,7 +3,8 @@ type RuntimeConfigKey =
   | "VITE_AUTH_PROVIDER"
   | "VITE_HANKO_URL"
   | "VITE_DRONE_MESH_URL"
-  | "VITE_FLIGHT_PLANNER_URL";
+  | "VITE_FLIGHT_PLANNER_URL"
+  | "VITE_LOG_VIEWER_URL";
 
 type RuntimeConfig = Partial<Record<RuntimeConfigKey, string>>;
 type RuntimeWindow = Window & { __RUNTIME_CONFIG__?: RuntimeConfig };

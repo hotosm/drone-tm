@@ -1114,5 +1114,7 @@
   "individual_project_oam_legacy_search": "Search OpenAerialMap",
   "individual_project_oam_legacy_confirm": "Publish again anyway",
   "individual_project_oam_legacy_cancel": "Cancel",
-  "proj_desc_oam_view_published": "View on OpenAerialMap"
+  "proj_desc_oam_view_published": "View on OpenAerialMap",
+  "individual_project_flight_log_hint": "Need to check a flight? DJI controllers save flight logs as .txt files in the FlightRecord folder. Copy one off the controller and open it in the",
+  "individual_project_flight_log_link": "Flight Log Viewer"
 }
