@@ -71,8 +71,9 @@ spec:
                 [config.js]="application/javascript"
                 [mesh/index.html]="text/html"
                 [plan/index.html]="text/html"
+                [plan/check.html]="text/html"
+                [plan/sort.html]="text/html"
                 [plan/sw.js]="application/javascript"
-                [plan/registerSW.js]="application/javascript"
                 [plan/manifest.webmanifest]="application/manifest+json"
               )
               for f in "${!SHORT_TTL[@]}"; do

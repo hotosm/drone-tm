@@ -26,6 +26,9 @@ importers:
       maplibre-gl:
         specifier: ^4.7.1
         version: 4.7.1
+      workbox-window:
+        specifier: ^7.4.1
+        version: 7.4.1
     devDependencies:
       '@types/mapbox__mapbox-gl-draw':
         specifier: ^1.4.8

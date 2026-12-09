@@ -723,6 +723,20 @@ wa-details::part(content) {
   }
 }
 
+.pwa-update {
+  pointer-events: auto;
+}
+
+.pwa-update::part(message) {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+
+.pwa-update span {
+  flex: 1;
+}
+
 .welcome-lead {
   margin: 0 0 var(--wa-space-m);
 }
