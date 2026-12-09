@@ -1114,7 +1114,5 @@
   "individual_project_oam_legacy_search": "Cari di OpenAerialMap",
   "individual_project_oam_legacy_confirm": "Tetap publikasikan lagi",
   "individual_project_oam_legacy_cancel": "Batal",
-  "proj_desc_oam_view_published": "Lihat di OpenAerialMap",
-  "individual_project_flight_log_hint": "Perlu memeriksa penerbangan? Pengendali DJI menyimpan log penerbangan sebagai file .txt di folder FlightRecord. Salin dari pengendali dan buka di",
-  "individual_project_flight_log_link": "Penampil Log Penerbangan"
+  "proj_desc_oam_view_published": "Lihat di OpenAerialMap"
 }

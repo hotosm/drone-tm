@@ -49,6 +49,9 @@ Unset, the planner works it out from where it is served: under the main app at
 rather than production. Served from a root of its own, with nothing configured,
 it can only link back to that same root - set `VITE_MAIN_SITE_URL` there.
 
+`VITE_LOG_VIEWER_URL`, read the same way, adds a link to the DJI flight log
+viewer on the photo check page. Unset, the link is hidden.
+
 Arriving with a `project` parameter, the link becomes **Back to project** and
 points at that project page.
 

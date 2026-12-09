@@ -10,6 +10,7 @@ import { taskAreas, type TaskArea } from "../core/aoi";
 import { areaCentre, DEFAULT_PARAMS } from "../core/flightplan";
 import { DemSampler, fetchDem, planDemBbox, ringBbox, type Bbox } from "../core/dem";
 import { buildInfillPlan, estimateAglM, InfillError } from "../core/infill";
+import { runtimeConfig } from "../core/http";
 import { buildOutputs, download } from "../core/outputs";
 import {
   assessCoverage,
@@ -621,6 +622,12 @@ document.querySelector("#next-task")!.addEventListener("click", () => {
   state = isProjectExport() ? { ...emptyState(), tasks, skippedTasks } : emptyState();
   render();
 });
+
+const logViewerUrl = runtimeConfig("VITE_LOG_VIEWER_URL");
+if (logViewerUrl) {
+  document.querySelector("#log-viewer-link")!.setAttribute("href", logViewerUrl);
+  document.querySelector<HTMLElement>("#log-viewer-hint")!.hidden = false;
+}
 
 document.addEventListener("dragover", (event) => event.preventDefault());
 document.addEventListener("drop", (event) => {

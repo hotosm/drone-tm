@@ -1114,7 +1114,5 @@
   "individual_project_oam_legacy_search": "Buscar en OpenAerialMap",
   "individual_project_oam_legacy_confirm": "Publicar de nuevo de todos modos",
   "individual_project_oam_legacy_cancel": "Cancelar",
-  "proj_desc_oam_view_published": "Ver en OpenAerialMap",
-  "individual_project_flight_log_hint": "¿Necesita revisar un vuelo? Los controles DJI guardan los registros de vuelo como archivos .txt en la carpeta FlightRecord. Cópielo del control y ábralo en el",
-  "individual_project_flight_log_link": "Visor de registros de vuelo"
+  "proj_desc_oam_view_published": "Ver en OpenAerialMap"
 }
