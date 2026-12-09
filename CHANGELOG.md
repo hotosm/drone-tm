@@ -1,3 +1,13 @@
+## 2026.16.4 (2026-12-09)
+
+### Feat
+
+- **planner**: add a small link to the externally hosted log viewer website (#953)
+
+### Fix
+
+- **planner**: fix the pwa serving stale content by adding a refresh button (#954)
+
 ## 2026.16.3 (2026-12-09)
 
 ### Fix
