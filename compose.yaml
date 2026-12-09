@@ -82,6 +82,7 @@ services:
       target: development
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:${BACKEND_WEB_APP_PORT:-8000}/api}
+        VITE_LOG_VIEWER_URL: ${VITE_LOG_VIEWER_URL:-}
     ports:
       - ${FRONTEND_WEB_APP_PORT:-3040}:3040
     depends_on:
