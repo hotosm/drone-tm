@@ -6,6 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "../styles/app.css";
 
 import maplibregl, { type GeoJSONSource } from "maplibre-gl";
+import { registerPwa } from "../pwa";
 import { taskAreas, type TaskArea } from "../core/aoi";
 import { areaCentre, DEFAULT_PARAMS } from "../core/flightplan";
 import { DemSampler, fetchDem, planDemBbox, ringBbox, type Bbox } from "../core/dem";
@@ -36,6 +37,8 @@ import {
   successPanel,
   warningPanel,
 } from "../steps/ui";
+
+registerPwa();
 
 type LonLat = [number, number];
 

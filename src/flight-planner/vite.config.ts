@@ -12,6 +12,7 @@ export default defineConfig({
     qmlJs(qfieldPlugin),
     VitePWA({
       registerType: "prompt",
+      injectRegister: false,
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
         // Include the large map and UI chunks in the offline app shell.

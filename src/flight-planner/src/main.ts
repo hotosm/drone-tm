@@ -6,6 +6,7 @@ import "@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css";
 import "./styles/app.css";
 
 import { createMap } from "./map";
+import { registerPwa } from "./pwa";
 import { createSheet } from "./sheet";
 import {
   initialState,
@@ -71,6 +72,8 @@ import {
   welcomeSeen,
 } from "./tutorial";
 import { WELCOME } from "./tutorial/content";
+
+registerPwa();
 
 const STEPS: Step[] = [step1, step2, step3, step4];
 

@@ -7,12 +7,15 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "../styles/app.css";
 
 import maplibregl, { type GeoJSONSource } from "maplibre-gl";
+import { registerPwa } from "../pwa";
 import { taskAreas, type TaskArea } from "../core/aoi";
 import { freeFileName, planSort, startedAt, type SortPlan } from "../core/photo-sort";
 import { readPhoto, type PhotoInfo } from "../core/photos";
 import { BasemapToggle, basemapStyle } from "../map/basemap";
 import { mapColor } from "../map/palette";
 import { busyNote, errorPanel, escapeHtml, plural, successPanel, warningPanel } from "../steps/ui";
+
+registerPwa();
 
 declare global {
   interface Window {
