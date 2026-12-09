@@ -97,7 +97,10 @@ record raw data on both base and rover and correct it afterwards.
 - [ ] Test the connection before you travel: base → RTK2go → phone → rover →
       **RTK Fixed**.
 - [ ] Set up and test the radio link and raw data recording as backups.
-      Check the base writes **RINEX** files to its microSD card.
+      Check the base writes **RINEX** files to its microSD card. For the
+      rover, load ArduSimple's raw logging (PPK) settings in u-center, sent
+      out on the connection that feeds the Bluetooth slot, and check that
+      SW Maps **Log to File** records it.
 - [ ] Install [SW Maps](https://aviyaantech.com/swmaps/) (or QField) on each
       team's phone. Get a local SIM with data.
 - [ ] Pack kit loosely so it looks used, not in a stack of retail
@@ -202,8 +205,9 @@ Allow about half a day for this.
 - If the base is recording, log raw data on the rover for 15-20+ minutes and
   process it later (PPK).
 - If not, record for 2-4 hours and use PPP.
-- Either way, the rover's log is in u-blox UBX format. Convert it to RINEX
-  with RTKLIB (`convbin` or RTKCONV) before processing.
+- Record it in SW Maps with **Log to File**. The log is in u-blox UBX
+  format. Convert it to RINEX with RTKLIB (`convbin` or RTKCONV) before
+  processing.
 - Or move the GCP somewhere with a clearer sky.
 
 Each day, re-measure one or two points at a different time, setting the
@@ -253,17 +257,17 @@ in total.
 Ideally buy ready-made RTK Handheld 2 kits. These were out of stock, so we
 built ours from parts.
 
-| Item                                   | Qty | Notes                                                  |
-| -------------------------------------- | --- | ------------------------------------------------------ |
-| simpleRTK2B Micro (u-blox ZED-F9P)     | 2   | Dual-band. Gives ~1-2 cm with RTK, plenty for GCPs.    |
-| Portable 2 mainboard + case            | 2   | Assembled by hand.                                     |
-| Helical multiband GNSS antenna (L1/L2) | 4   | 2 + 2 spare. Screws onto the case.                     |
-| BT+BLE Bridge                          | 2   | Connects to Android and iOS phones.                    |
-| USB-C OTG cable, 15 cm                 | 4   | Backup phone link. The phone can also power the rover. |
-| Survey pole + thread adapter           | 2   | Lock at 2.000 m.                                       |
-| Bipod for survey pole                  | 1   | For long recordings.                                   |
-| Waterproof transport case              | 2   | Pack the base stations separately, padded.             |
-| Serial datalogger to microSD           | 1   | Backup only. Records raw data without a phone.         |
+| Item                                   | Qty | Notes                                                                                                                                                                  |
+| -------------------------------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| simpleRTK2B Micro (u-blox ZED-F9P)     | 2   | Dual-band. Gives ~1-2 cm with RTK, plenty for GCPs.                                                                                                                    |
+| Portable 2 mainboard + case            | 2   | Assembled by hand.                                                                                                                                                     |
+| Helical multiband GNSS antenna (L1/L2) | 4   | 2 + 2 spare. Screws onto the case.                                                                                                                                     |
+| BT+BLE Bridge                          | 2   | Connects to Android and iOS phones.                                                                                                                                    |
+| USB-C OTG cable, 15 cm                 | 4   | Backup phone link. The phone can also power the rover.                                                                                                                 |
+| Survey pole + thread adapter           | 2   | Lock at 2.000 m.                                                                                                                                                       |
+| Bipod for survey pole                  | 1   | For long recordings.                                                                                                                                                   |
+| Waterproof transport case              | 2   | Pack the base stations separately, padded.                                                                                                                             |
+| Serial datalogger to microSD           | 1   | Backup only. Records raw data without a phone. Check it fits inside the case before travel: the antenna connector is fragile, so never run the rover without its case. |
 
 **Backup radio link (only if the base has no internet)**
 
@@ -279,13 +283,13 @@ built ours from parts.
 
 **Bought separately**
 
-| Item                                    | Qty        | Notes                                                       |
-| --------------------------------------- | ---------- | ----------------------------------------------------------- |
-| Windows laptop                          | 1          | Base station setup, u-center for the rovers, PPP uploads.   |
-| USB power banks + USB-C cables          | 4-5        | Must stay on at low current. Test before relying on them.   |
-| Phone with SW Maps + local SIM          | 1 per team | The rover gets corrections through the phone's mobile data. |
-| Temporary GCP markers                   | If needed  | Only where no permanent feature exists.                     |
-| Raspberry Pi Zero 2 W + microSD + power | 1          | Last-resort raw logger (RTKLIB `str2str`).                  |
+| Item                                    | Qty        | Notes                                                                                                                               |
+| --------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Windows laptop                          | 1          | Base station setup, u-center for the rovers, PPP uploads.                                                                           |
+| USB power banks + USB-C cables          | 4-5        | Must stay on at low current. Test before relying on them.                                                                           |
+| Phone with SW Maps + local SIM          | 1 per team | The rover gets corrections through the phone's mobile data.                                                                         |
+| Temporary GCP markers                   | If needed  | Only where no permanent feature exists.                                                                                             |
+| Raspberry Pi Zero 2 W + microSD + power | 1          | Last-resort raw logger (RTKLIB `str2str`). Bring a USB-C to micro-USB OTG cable. Download Raspberry Pi OS and RTKLIB before travel. |
 
 ## Approaches we decided against
 
