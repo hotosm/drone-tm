@@ -23,6 +23,11 @@ import { getProjectWayPoints, postPreviewSplitBySquare } from "@Services/createp
 import { m } from "@/paraglide/messages";
 import MapSection from "./MapSection";
 
+// Bigger squares can't be flown in one flight. Matches the backend limit.
+const MIN_DIMENSION_M = 50;
+const MAX_DIMENSION_M = 500;
+const TASK_SPLITTER_URL = "https://field.hotosm.org/planner";
+
 export default function GenerateTasks({ formProps }: { formProps: any }) {
   const dispatch = useTypedDispatch();
   const [error, setError] = useState("");
@@ -123,8 +128,8 @@ export default function GenerateTasks({ formProps }: { formProps: any }) {
             type="number"
             className="naxatw-mt-1"
             value={Number.isFinite(dimension) ? dimension : ""}
-            min={50}
-            max={1000}
+            min={MIN_DIMENSION_M}
+            max={MAX_DIMENSION_M}
             {...register("task_split_dimension", { valueAsNumber: true })}
             onFocus={() => setError("")}
           />
@@ -139,7 +144,7 @@ export default function GenerateTasks({ formProps }: { formProps: any }) {
           className="naxatw-mt-4 naxatw-bg-red"
           onClick={() => {
             if (!projectArea) return () => {};
-            if (dimension < 50 || dimension > 1000)
+            if (dimension < MIN_DIMENSION_M || dimension > MAX_DIMENSION_M)
               return setError(m.create_generate_dimension_invalid());
             dispatch(
               setCreateProjectState({
@@ -199,6 +204,17 @@ export default function GenerateTasks({ formProps }: { formProps: any }) {
             isValid={uploadTasks}
             {...formProps}
           />
+          <p className="naxatw-mt-2 naxatw-text-sm naxatw-text-[#68707F]">
+            {m.create_generate_bigger_tasks_note()}{" "}
+            <a
+              href={TASK_SPLITTER_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="naxatw-text-red naxatw-underline"
+            >
+              {m.create_generate_bigger_tasks_link()}
+            </a>
+          </p>
         </FormControl>
       </div>
       <div className="naxatw-col-span-3 naxatw-h-[50vh] naxatw-bg-green-50 md:naxatw-col-span-2 md:naxatw-h-full">

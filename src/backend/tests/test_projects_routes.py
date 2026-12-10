@@ -1705,3 +1705,33 @@ async def test_process_all_imagery_blocks_when_ready_tasks_are_mixed_transfer_st
 if __name__ == "__main__":
     """Main func if file invoked directly."""
     pytest.main()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("dimension", [49, 501, 1000])
+async def test_preview_split_by_square_rejects_out_of_range_dimension(
+    client, dimension
+):
+    """Squares over 500m need more than one flight, which breaks processing."""
+    aoi = json.dumps(
+        {
+            "type": "Polygon",
+            "coordinates": [
+                [
+                    [85.319, 27.705],
+                    [85.320, 27.705],
+                    [85.320, 27.706],
+                    [85.319, 27.706],
+                    [85.319, 27.705],
+                ]
+            ],
+        }
+    ).encode("utf-8")
+
+    response = await client.post(
+        "/api/projects/preview-split-by-square/",
+        files={"project_geojson": ("aoi.geojson", BytesIO(aoi), "application/json")},
+        data={"dimension": dimension},
+    )
+
+    assert response.status_code == 422

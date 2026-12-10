@@ -89,6 +89,11 @@ ARCHIVED_IMAGERY_DETAIL = (
 # S3 Intelligent-Tiering never archives objects smaller than this.
 MIN_ARCHIVABLE_BYTES = 128 * 1024
 
+# Bigger squares can't be flown in one flight by most drones, and a task flown
+# in several flights breaks processing. Bigger tasks need a custom task split.
+MIN_TASK_SPLIT_METERS = 50
+MAX_TASK_SPLIT_METERS = 500
+
 
 def _odm_assets_prefix(project_id: uuid.UUID, task_id: uuid.UUID | None) -> str:
     task_segment = f"{task_id}/" if task_id else ""
@@ -527,7 +532,7 @@ async def preview_split_by_square(
     user: Annotated[AuthUser, Depends(login_required)],
     aoi: Annotated[geojson.FeatureCollection, Depends(normalize_aoi)],
     no_fly_zones: UploadFile = File(default=None),
-    dimension: int = Form(100),
+    dimension: int = Form(100, ge=MIN_TASK_SPLIT_METERS, le=MAX_TASK_SPLIT_METERS),
 ):
     """Preview splitting by square.
 
