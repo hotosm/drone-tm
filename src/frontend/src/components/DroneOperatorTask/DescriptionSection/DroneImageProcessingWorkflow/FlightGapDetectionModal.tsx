@@ -8,12 +8,7 @@ import {
 } from "maplibre-gl";
 import bbox from "@turf/bbox";
 import { toast } from "react-toastify";
-import {
-  FlightGapDetectionData,
-  getFlightGapDetectionData,
-  downloadFlightGapGenerationPlan,
-} from "@Services/classification";
-import { FlexRow } from "@Components/common/Layouts";
+import { FlightGapDetectionData, getFlightGapDetectionData } from "@Services/classification";
 import { Button } from "@Components/RadixComponents/Button";
 import Select from "@Components/common/FormUI/Select";
 import MapContainer from "@Components/common/MapLibreComponents/MapContainer";
@@ -48,7 +43,6 @@ const FlightGapDetectionModal = ({
   const [isStyleReady, setIsStyleReady] = useState(false);
   const [popupData, setPopupData] = useState<Record<string, any>>();
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
-  const [manualGapData, setManualGapData] = useState<GeoJSON.FeatureCollection | null>(null);
   const [currentGapData, setCurrentGapData] = useState<FlightGapDetectionData | null>(
     gapAnalysisData,
   );
@@ -72,7 +66,6 @@ const FlightGapDetectionModal = ({
 
   useEffect(() => {
     setCurrentGapData(gapAnalysisData);
-    setManualGapData(gapAnalysisData?.gap_polygons ?? null);
     setSelectedDroneType(gapAnalysisData?.drone_type ?? null);
     hasFitRef.current = false;
   }, [gapAnalysisData]);
@@ -217,60 +210,23 @@ const FlightGapDetectionModal = ({
     [popupData],
   );
 
-  // Manual gaps modified and finalized by user
-  const finalizeGapMutation = useMutation({
-    mutationFn: (gapPolygons: GeoJSON.FeatureCollection) =>
-      getFlightGapDetectionData(projectId, taskId, {
-        manualGapPolygons: gapPolygons,
-        droneType: selectedDroneType,
-      }),
+  // Detection needs the drone's camera when the photos don't say which drone took them
+  const redetectMutation = useMutation({
+    mutationFn: (droneType: string) => getFlightGapDetectionData(projectId, taskId, { droneType }),
     onSuccess: (data) => {
       setCurrentGapData(data);
-      setManualGapData(data.gap_polygons);
       setSelectedDroneType(data.drone_type ?? selectedDroneType);
-
-      toast.info(data.message || m.flight_gap_gaps_updated_no_plan());
     },
     onError: (error: any) => {
       const message =
-        error?.response?.data?.detail || error.message || m.flight_gap_finalize_failed();
+        error?.response?.data?.detail || error.message || m.flight_gap_detect_failed();
       toast.error(message);
     },
   });
 
-  const handleDownloadPlan = async () => {
-    if (!currentGapData || !selectedDroneType) {
-      toast.error(m.flight_gap_select_drone_model_first());
-      return;
-    }
-
-    try {
-      const blob = await downloadFlightGapGenerationPlan(projectId, taskId, {
-        manualGapPolygons: manualGapData,
-        gapType: currentGapData.gap_type,
-        droneType: selectedDroneType,
-        altitude: currentGapData.altitude,
-        rotation: currentGapData.rotation,
-        overlap: currentGapData.overlap,
-      });
-
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `reflight_task_${taskIndex}.kmz`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-
-      toast.success(m.flight_gap_plan_downloaded());
-    } catch (error: any) {
-      const detail = error?.response?.data?.detail;
-      toast.error(detail || m.flight_gap_generate_failed());
-    }
-  };
-
   if (!isOpen || !currentGapData) return null;
+
+  const hasGaps = currentGapData.gap_polygons?.features?.length > 0;
 
   const imageGeoJsonData = imagesGeoJson();
   const taskGeometryGeoJson = {
@@ -287,9 +243,7 @@ const FlightGapDetectionModal = ({
             <h2 className="naxatw-text-xl naxatw-font-semibold naxatw-text-gray-800">
               {m.flight_gap_analysis_title({ taskIndex })}
             </h2>
-            <p className="naxatw-text-sm naxatw-text-gray-500">
-              {m.flight_gap_review_finalize_desc()}
-            </p>
+            <p className="naxatw-text-sm naxatw-text-gray-500">{m.flight_gap_review_desc()}</p>
           </div>
           <button
             onClick={onClose}
@@ -416,7 +370,7 @@ const FlightGapDetectionModal = ({
                     {m.flight_gap_drone_model_label()}
                   </h4>
                   <p className="naxatw-mt-1 naxatw-text-xs naxatw-text-gray-500">
-                    {m.flight_gap_drone_model_help()}
+                    {m.flight_gap_drone_model_detect_help()}
                   </p>
                 </div>
                 <Select
@@ -426,12 +380,17 @@ const FlightGapDetectionModal = ({
                   selectedOption={selectedDroneType}
                   onChange={(value: string | number) => {
                     setSelectedDroneType(String(value));
-                    if (manualGapData) finalizeGapMutation.mutate(manualGapData);
+                    redetectMutation.mutate(String(value));
                   }}
                   className="naxatw-w-full naxatw-bg-[#F4F7FE]"
                   placeholder={m.flight_gap_select_model_placeholder()}
                 />
                 <p className="naxatw-text-xs naxatw-text-gray-500">{currentGapData.message}</p>
+                {hasGaps && (
+                  <p className="naxatw-rounded naxatw-border naxatw-border-red-200 naxatw-bg-red-50 naxatw-p-2 naxatw-text-sm naxatw-text-red-700">
+                    {m.flight_gap_refly_whole_task()}
+                  </p>
+                )}
               </div>
               <h4 className="naxatw-mb-3 naxatw-text-sm naxatw-font-semibold naxatw-text-gray-700">
                 {m.common_images_count({
@@ -468,26 +427,14 @@ const FlightGapDetectionModal = ({
         </div>
 
         {/* Footer */}
-        <div className="naxatw-flex naxatw-items-center naxatw-justify-between naxatw-border-t naxatw-px-6 naxatw-py-4">
-          <div className="naxatw-text-sm naxatw-text-gray-500">
-            {m.flight_gap_review_detected_gap_desc()}
-          </div>
-          <FlexRow className="naxatw-gap-3">
-            <Button
-              variant="ghost"
-              className="naxatw-border naxatw-border-gray-300"
-              onClick={onClose}
-            >
-              {m.common_cancel()}
-            </Button>
-            <Button
-              variant="ghost"
-              className="naxatw-border naxatw-border-gray-300"
-              onClick={handleDownloadPlan}
-            >
-              {m.flight_gap_download_flight_plan()}
-            </Button>
-          </FlexRow>
+        <div className="naxatw-flex naxatw-items-center naxatw-justify-end naxatw-border-t naxatw-px-6 naxatw-py-4">
+          <Button
+            variant="ghost"
+            className="naxatw-border naxatw-border-gray-300"
+            onClick={onClose}
+          >
+            {m.common_close()}
+          </Button>
         </div>
       </div>
     </div>
