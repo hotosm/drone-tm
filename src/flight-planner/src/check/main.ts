@@ -154,8 +154,7 @@ function missedTotal(coverage: Coverage): number {
 
 // Patching gaps with a few extra photos from another flight breaks processing.
 const REFLY_WHOLE_TASK =
-  "Fly the whole task again in one flight. Do not fill the gaps with a short extra flight. " +
-  "Before uploading, reject this task's old photos in DroneTM so the flights don't mix.";
+  "Fly the whole task again in one flight. Do not fill the gaps with a short extra flight.";
 
 function verdictPanel(coverage: Coverage): string {
   const missedCount = missedTotal(coverage);
