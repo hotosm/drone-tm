@@ -1,23 +1,15 @@
-import io
-import zipfile
+import uuid
 
 import pytest
 from app.images.flight_gap_identification import identify_flight_gaps
 from drone_flightplan.drone_type import DroneType
 
 
-def assert_is_valid_flightplan(buffer: bytes):
-    """Verifies the result is a valid KMZ bytes containing flight instructions."""
-
-    assert isinstance(buffer, bytes)
-    assert buffer.startswith(b"PK")
-
-    with zipfile.ZipFile(io.BytesIO(buffer)) as z:
-        filenames = [f.lower() for f in z.namelist()]
-        valid_extensions = [".kml", ".wpml", ".plan", ".json"]
-        assert any(
-            any(extension in f for extension in valid_extensions) for f in filenames
-        ), f"No valid flight plan files found in KMZ. Files: {filenames}"
+def assert_has_gaps(result: dict):
+    """Gaps are reported as polygons only: no reflight plan is ever made."""
+    assert result["gap_polygons"]["type"] == "FeatureCollection"
+    assert result["gap_polygons"]["features"]
+    assert "kmz_bytes" not in result
 
 
 @pytest.mark.asyncio
@@ -118,7 +110,7 @@ async def test_gap_missing_flight_leg(db, load_freetown_into_db):
     )
     result = await identify_flight_gaps(db, project_id, task_id)
 
-    assert_is_valid_flightplan(result["kmz_bytes"])
+    assert_has_gaps(result)
 
 
 @pytest.mark.asyncio
@@ -135,8 +127,7 @@ async def test_front_overlap_gap_logic(
     )
     result = await identify_flight_gaps(db, project_id, task_id)
 
-    assert len(result["kmz_bytes"]) > 100
-    assert_is_valid_flightplan(result["kmz_bytes"])
+    assert_has_gaps(result)
 
 
 @pytest.mark.asyncio
@@ -156,7 +147,7 @@ async def test_sparse_two_image_task_detects_uncovered_gap(
     assert result["message"] == "Successfully identified sparse-coverage gaps."
     assert result["gap_polygons"]["type"] == "FeatureCollection"
     assert result["gap_polygons"]["features"]
-    assert_is_valid_flightplan(result["kmz_bytes"])
+    assert_has_gaps(result)
 
 
 @pytest.mark.asyncio
@@ -173,7 +164,7 @@ async def test_side_overlap_gap_logic(
     )
     result = await identify_flight_gaps(db, project_id, task_id)
 
-    assert_is_valid_flightplan(result["kmz_bytes"])
+    assert_has_gaps(result)
 
 
 @pytest.mark.asyncio
@@ -198,8 +189,8 @@ async def test_gap_outside_aoi_ignored(db, load_freetown_into_db):
 
     result = await identify_flight_gaps(db, project_id, task_id)
 
-    assert result["kmz_bytes"] is None
     assert result["message"] == "No gaps detected"
+    assert result["gap_polygons"]["features"] == []
 
     assert result["gap_polygons"]["type"] == "FeatureCollection"
 
@@ -210,7 +201,7 @@ async def test_freetown_dataset_gap_full_verification(db, load_freetown_into_db)
     project_id, _batch_id, task_id = await load_freetown_into_db(apply_gaps=True)
     result = await identify_flight_gaps(db, project_id, task_id)
 
-    assert_is_valid_flightplan(result["kmz_bytes"])
+    assert_has_gaps(result)
     assert "Successfully identified" in result["message"]
 
 
@@ -225,7 +216,7 @@ async def test_project_level_gap_detection_without_batch_filter(
 
     assert batch_id is not None
     assert "images" in result
-    assert_is_valid_flightplan(result["kmz_bytes"])
+    assert_has_gaps(result)
 
 
 @pytest.mark.asyncio
@@ -247,7 +238,7 @@ async def test_gap_detection_falls_back_to_exif_drone_model(db, load_freetown_in
     result = await identify_flight_gaps(db, project_id, task_id)
 
     assert result["drone_type"] == DroneType.DJI_AIR_3
-    assert_is_valid_flightplan(result["kmz_bytes"])
+    assert_has_gaps(result)
 
 
 @pytest.mark.asyncio
@@ -264,8 +255,7 @@ async def test_gap_detection_without_drone_metadata_returns_clean_response(
 
     assert batch_id is not None
     assert result["drone_type"] is None
-    assert result["kmz_bytes"] is None
-    assert result["message"] == "Select a drone model to generate a reflight plan."
+    assert "kmz_bytes" not in result
 
 
 @pytest.mark.asyncio
@@ -285,4 +275,15 @@ async def test_gap_detection_accepts_explicit_drone_override(db, load_freetown_i
 
     assert batch_id is not None
     assert result["drone_type"] == DroneType.DJI_AIR_3
-    assert_is_valid_flightplan(result["kmz_bytes"])
+    assert_has_gaps(result)
+
+
+@pytest.mark.asyncio
+async def test_reflight_plan_route_is_gone(client):
+    """Partial reflights for gaps break processing, so none can be downloaded."""
+    response = await client.post(
+        f"/api/projects/{uuid.uuid4()}/imagery/task/{uuid.uuid4()}/generate-flightplan/",
+        json={"drone_type": DroneType.DJI_MINI_4_PRO.value},
+    )
+
+    assert response.status_code in (404, 405)

@@ -5,7 +5,6 @@ import uuid
 from math import cos, radians
 
 import pytest
-from app.images.flight_gap_identification import _generate_flightplan_for_geometry
 from app.projects import project_logic, project_schemas
 from app.waypoints import waypoint_routes
 from drone_flightplan import (
@@ -14,7 +13,6 @@ from drone_flightplan import (
     create_placemarks,
     create_waypoint,
 )
-from drone_flightplan.drone_type import DroneType
 from drone_flightplan.enums import FlightMode
 from drone_flightplan.terrain_following_waylines import waypoints2waylines
 from drone_flightplan.waypoints import add_return_home_waypoint, route_round_trip
@@ -184,30 +182,6 @@ def test_warns_only_when_returning_home_early_would_cross_a_zone():
     zone = zone_on_return_line(FlightMode.WAYPOINTS)
     result = plan(featcol(zone), area=V_AREA, take_off_point=V_TAKEOFF)
     assert result["no_fly_return_warning"] is True
-
-
-@pytest.mark.parametrize(
-    ("take_off_point", "plan_expected"),
-    [
-        (None, False),
-        ([85.302, 27.7145], False),
-        (SOUTH_TAKEOFF, True),
-    ],
-    ids=["no_stored_takeoff", "takeoff_across_zone", "clear_takeoff"],
-)
-def test_reflight_is_checked_from_the_real_takeoff_point(take_off_point, plan_expected):
-    """The gap's own centre says nothing about where the pilot launches."""
-    gap = box(85.301, 27.7102, 85.303, 27.7108)
-
-    result = _generate_flightplan_for_geometry(
-        gap,
-        drone_type=DroneType.DJI_MINI_4_PRO,
-        average_altitude=115,
-        no_fly_zones=feature(box(85.2, 27.711, 85.4, 27.714)),
-        take_off_point=take_off_point,
-    )
-
-    assert (result is not None) is plan_expected
 
 
 def test_no_zones_leaves_flight_unchanged():

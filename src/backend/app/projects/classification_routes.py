@@ -20,7 +20,6 @@ from app.projects import project_deps, project_schemas
 from app.users.permissions import IsProjectCreator, IsSuperUser, check_permissions
 from app.users.user_deps import login_required
 from app.users.user_schemas import AuthUser
-from app.waypoints.flightplan_output import flightplan_download_response
 from arq import ArqRedis
 from arq.constants import result_key_prefix
 from drone_flightplan.drone_type import DroneType
@@ -43,17 +42,7 @@ class ClassifyProjectRequest(BaseModel):
 
 
 class FlightGapDetectionRequest(BaseModel):
-    manual_gap_polygons: dict | None = None
     drone_type: DroneType | None = None
-
-
-class FlightGapDownloadPlanRequest(BaseModel):
-    manual_gap_polygons: dict | None = None
-    gap_type: str | None = None
-    drone_type: DroneType | None = None
-    altitude: float | None = None
-    rotation: float | None = None
-    overlap: float | None = None
 
 
 @router.post("/{project_id}/classify/reset-stale/", tags=["Image Classification"])
@@ -926,69 +915,4 @@ async def detect_task_flight_gaps(
         "gap_type": result.get("gap_type"),
         "drone_type": drone_type_value,
         "images": result.get("images"),
-        "altitude": result.get("altitude"),
-        "rotation": result.get("rotation"),
-        "overlap": result.get("overlap"),
     }
-
-
-@router.post(
-    "/{project_id}/imagery/task/{task_id}/generate-flightplan/",
-    tags=["Image Classification"],
-)
-async def download_reflight_plan(
-    project_id: UUID,
-    task_id: UUID,
-    db: Annotated[Connection, Depends(database.get_db)],
-    request: FlightGapDownloadPlanRequest | None = None,
-):
-    """Download a reconstructed flight plan based on identified flight gaps."""
-    manual_gap_polygons = request.manual_gap_polygons if request else None
-    gap_type = request.gap_type
-    drone_type_override = request.drone_type
-    altitude_override = request.altitude
-    rotation_override = request.rotation
-    overlap_override = request.overlap
-
-    if not drone_type_override:
-        raise HTTPException(
-            status_code=400, detail="Drone type is required to generate a flightplan."
-        )
-    flight_drone_type = drone_type_override
-
-    result = await identify_flight_gaps(
-        db,
-        project_id,
-        task_id,
-        manual_gap_polygons,
-        gap_type=gap_type,
-        drone_type_override=drone_type_override,
-        altitude_override=altitude_override,
-        rotation_override=rotation_override,
-        overlap_override=overlap_override,
-    )
-
-    if not result:
-        raise HTTPException(
-            status_code=400,
-            detail="Could not generate a flightplan with the provided parameters.",
-        )
-
-    kmz_bytes = result.get("kmz_bytes")
-
-    if not kmz_bytes:
-        raise HTTPException(
-            status_code=400,
-            detail="The flightplan generator could not produce a file with the provided data.",
-        )
-
-    def write_kmz(outfile: str) -> str:
-        with open(outfile, "wb") as f:
-            f.write(kmz_bytes)
-        return outfile
-
-    return flightplan_download_response(
-        write_kmz,
-        drone_type=flight_drone_type,
-        filename_stem=f"reflight_task_{task_id}_{flight_drone_type}_project_{project_id}",
-    )
