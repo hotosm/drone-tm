@@ -1,3 +1,9 @@
+## 2026.16.5 (2026-12-10)
+
+### Fix
+
+- remove infill flight option from both frontends + backend (#956)
+
 ## 2026.16.4 (2026-12-09)
 
 ### Feat
