@@ -1,13 +1,11 @@
 import os
 import tempfile
-import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 from itertools import pairwise
 
 import geojson
 import pytest
-from app.projects import classification_routes
 from app.waypoints.flightplan_output import flightplan_download_response
 from drone_flightplan.calculate_parameters import calculate_parameters
 from drone_flightplan.create_flightplan import build_placemarks, write_flightplan_file
@@ -207,49 +205,6 @@ def test_download_response_removes_the_temporary_directory_on_error(isolated_tmp
         )
 
     assert list(isolated_tmpdir.iterdir()) == []
-
-
-@pytest.mark.asyncio
-async def test_reflight_downloads_use_a_temp_dir_per_request(
-    client, monkeypatch, tmp_path
-):
-    # Downloads for the same task used to share one fixed file name, so a
-    # concurrent request could overwrite or delete the file being served
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-
-    async def fake_identify_flight_gaps(*_args, **_kwargs):
-        return {"kmz_bytes": b"reflight-kmz"}
-
-    served_paths = []
-
-    def spy_download_response(write_file, **kwargs):
-        def recording_writer(outfile):
-            served_paths.append(outfile)
-            return write_file(outfile)
-
-        return flightplan_download_response(recording_writer, **kwargs)
-
-    monkeypatch.setattr(
-        classification_routes, "identify_flight_gaps", fake_identify_flight_gaps
-    )
-    monkeypatch.setattr(
-        classification_routes,
-        "flightplan_download_response",
-        spy_download_response,
-    )
-
-    url = (
-        f"/api/projects/{uuid.uuid4()}/imagery/task/{uuid.uuid4()}/generate-flightplan/"
-    )
-    body = {"drone_type": DroneType.DJI_MINI_4_PRO.value}
-    first = await client.post(url, json=body)
-    second = await client.post(url, json=body)
-
-    assert first.status_code == second.status_code == 200
-    assert first.content == second.content == b"reflight-kmz"
-    assert os.path.dirname(served_paths[0]) != os.path.dirname(served_paths[1])
-    # Both temp dirs are removed once their response has been sent
-    assert list(tmp_path.iterdir()) == []
 
 
 WPML_NS = {

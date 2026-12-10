@@ -316,8 +316,8 @@ export const taskGenerationGuidelines = () => ({
   title: m.create_generate_guidelines_title(),
   guidelines: [
     m.create_generate_guideline_rc2_terrain(),
-    m.create_generate_guideline_rcn2_terrain(),
-    m.create_generate_guideline_rcn2_no_terrain(),
+    m.create_generate_guideline_mini_pro(),
+    m.create_generate_guideline_max(),
   ],
   conclusion: m.create_generate_guidelines_conclusion(),
 });

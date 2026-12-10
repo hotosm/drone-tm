@@ -117,7 +117,7 @@ To get started with DroneTM:
 |✅| 📱 plan flights fully offline in a web browser, including terrain following | [v2026.10.0][16] |
 |✅| 📱 interactive flight checklist, with live weather and daylight warnings | [v2026.14.0][17] |
 |✅| 🖥️ skip uploading photos that are already on the platform, saving bandwidth | [v2026.14.0][17] |
-|✅| 📱 check photo coverage of a task after flying, and generate infill flightplans for gaps | [v2026.15.0][18] |
+|✅| 📱 check photo coverage of a task after flying, to spot gaps that need a reflight | [v2026.15.0][18] |
 |✅| 📱 thermal flight plans for the DJI Mavic 3T and Mavic 3T Advanced | [v2026.16.0][19] |
 |✅| 🖥️ thermal imagery processing into temperature maps (°C) | [v2026.16.0][19] |
 |⚙️| 🖥️ process city-scale projects with little or no manual help | |
