@@ -683,7 +683,7 @@
   "flight_gap_drone_model_detect_help": "Used to estimate how much ground each photo covers, if the photos don't say which drone took them.",
   "flight_gap_select_model_placeholder": "Select model",
   "flight_gap_image_preview_title": "Image Preview",
-  "flight_gap_refly_whole_task": "Photos are missing from this task. Fly the whole task again in one flight. Do not fill the gaps with a short extra flight: mixing in photos from another flight can break processing.",
+  "flight_gap_refly_whole_task": "Photos are missing from this task. Fly the whole task again in one flight. Before you upload the new photos, open Verify Imagery, select all of this task's photos and reject them, so the two flights don't get mixed. Do not fill the gaps with a short extra flight: mixing in photos from another flight can break processing.",
   "flight_gap_detect_failed": "Failed to check for flight gaps",
   "imagery_upload_title": "Upload Imagery",
   "imagery_upload_ingestion_started_success": "Ingestion job started. Images will appear in the Classify dialog as they are processed.",

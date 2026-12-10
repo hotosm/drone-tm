@@ -683,7 +683,7 @@
   "flight_gap_drone_model_detect_help": "Se usa para estimar cuánto terreno cubre cada foto, si las fotos no indican qué dron las tomó.",
   "flight_gap_select_model_placeholder": "Seleccionar modelo",
   "flight_gap_image_preview_title": "Vista previa de la imagen",
-  "flight_gap_refly_whole_task": "Faltan fotos en esta tarea. Vuela toda la tarea de nuevo en un solo vuelo. No rellenes los huecos con un vuelo extra corto: mezclar fotos de otro vuelo puede hacer fallar el procesamiento.",
+  "flight_gap_refly_whole_task": "Faltan fotos en esta tarea. Vuela toda la tarea de nuevo en un solo vuelo. Antes de subir las nuevas fotos, abre Verificar imágenes, selecciona todas las fotos de esta tarea y recházalas, para que los dos vuelos no se mezclen. No rellenes los huecos con un vuelo extra corto: mezclar fotos de otro vuelo puede hacer fallar el procesamiento.",
   "flight_gap_detect_failed": "No se pudieron comprobar los huecos de vuelo",
   "imagery_upload_title": "Subir imágenes",
   "imagery_upload_ingestion_started_success": "Trabajo de ingesta iniciado. Las imágenes aparecerán en el diálogo de clasificación a medida que se procesen.",

@@ -683,7 +683,7 @@
   "flight_gap_drone_model_detect_help": "Digunakan untuk memperkirakan luas tanah yang tercakup setiap foto, jika foto tidak menyebutkan drone yang mengambilnya.",
   "flight_gap_select_model_placeholder": "Pilih model",
   "flight_gap_image_preview_title": "Pratinjau Gambar",
-  "flight_gap_refly_whole_task": "Ada foto yang hilang dari tugas ini. Terbangkan ulang seluruh tugas dalam satu penerbangan. Jangan isi celah dengan penerbangan tambahan yang singkat: mencampur foto dari penerbangan lain dapat merusak pemrosesan.",
+  "flight_gap_refly_whole_task": "Ada foto yang hilang dari tugas ini. Terbangkan ulang seluruh tugas dalam satu penerbangan. Sebelum mengunggah foto baru, buka Verifikasi Citra, pilih semua foto tugas ini dan tolak, agar kedua penerbangan tidak tercampur. Jangan isi celah dengan penerbangan tambahan yang singkat: mencampur foto dari penerbangan lain dapat merusak pemrosesan.",
   "flight_gap_detect_failed": "Gagal memeriksa celah penerbangan",
   "imagery_upload_title": "Unggah Citra",
   "imagery_upload_ingestion_started_success": "Pekerjaan ingest dimulai. Gambar akan muncul dalam dialog Klasifikasi saat diproses.",
