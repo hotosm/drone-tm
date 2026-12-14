@@ -249,18 +249,23 @@ class Settings(BaseSettings):
     OAM_SOURCE_URL_EXPIRY_HOURS: int = 24
     DRAGONFLY_DSN: str = "redis://dragonfly:6379/0"
 
+    # - S3_ENDPOINT: endpoint used by the backend and workers.
     # - S3_ENDPOINT_UPLOAD: endpoint used for presigned uploads (browser calls this; can be S3 TA).
     # - S3_ENDPOINT_DOWNLOAD: endpoint used for browser downloads/display (can be CloudFront).
     S3_ACCESS_KEY: str | None = ""
     S3_SECRET_KEY: str | None = ""
     S3_BUCKET_NAME: str = "dtm-bucket"
-    # Browser-facing endpoints (optional; derived from INTERNAL if unset).
+    S3_ENDPOINT: str | None = None
+    # Browser-facing endpoints (optional; derived from S3_ENDPOINT if unset).
     S3_ENDPOINT_UPLOAD: str | None = None
     S3_ENDPOINT_DOWNLOAD: str | None = None
 
     def model_post_init(self, __context, /) -> None:
         """Derive S3 endpoint defaults."""
-        # Download endpoint: defaults to UPLOAD unless explicitly set
+        if not self.S3_ENDPOINT:
+            self.S3_ENDPOINT = self.S3_ENDPOINT_UPLOAD
+        if not self.S3_ENDPOINT_UPLOAD:
+            self.S3_ENDPOINT_UPLOAD = self.S3_ENDPOINT
         if not self.S3_ENDPOINT_DOWNLOAD:
             self.S3_ENDPOINT_DOWNLOAD = self.S3_ENDPOINT_UPLOAD
 
