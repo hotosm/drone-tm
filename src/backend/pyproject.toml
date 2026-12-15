@@ -57,6 +57,7 @@ test = [
   "coverage==7.6.4",
   "coverage-badge==1.1.2",
   "pymavlink==2.4.50",
+  "exifread==3.5.1",
 ]
 debug = ["debugpy==1.8.7"]
 docs = [

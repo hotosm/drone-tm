@@ -31,6 +31,7 @@ from app.images.flight_stationary_removal import mark_and_remove_stationary_imag
 from app.images.flight_tail_removal import mark_and_remove_flight_tail_imagery
 from app.images.image_classification import ImageClassifier
 from app.images.image_logic import (
+    blank_dji_makernote,
     calculate_file_hash,
     check_duplicate_image,
     compute_upload_fingerprint,
@@ -317,6 +318,20 @@ async def process_uploaded_image(
             # transfer script, S3 copy) would get different ETags and dedup would
             # silently miss them. MD5 of the content is always consistent regardless
             # of how or where the file was uploaded.
+
+            # Done before the duplicate check, as a re-upload puts the broken file
+            # back on the same key. TODO: drop once ScaleODM ships ODM#2021 or #2081
+            blanked = blank_dji_makernote(file_content)
+            if blanked != file_content:
+                log.info(f"Blanking empty DJI MakerNote in: {filename}")
+                await asyncio.to_thread(
+                    add_obj_to_bucket,
+                    settings.S3_BUCKET_NAME,
+                    io.BytesIO(blanked),
+                    file_key,
+                    content_type="image/jpeg",
+                )
+                file_content = blanked
 
             # Check for duplicates - create record with DUPLICATE status
             # Downstream the EXIF extraction and processing is skipped
