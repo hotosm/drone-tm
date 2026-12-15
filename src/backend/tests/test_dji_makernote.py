@@ -40,3 +40,8 @@ def test_blanking_dji_makernote_lets_exifread_read_the_image():
     tags = _read_exif(blank_dji_makernote(image))
 
     assert str(tags["Image Make"]) == "DJI"
+
+
+def test_placeholder_past_the_exif_header_is_left_alone():
+    image = bytes(128 * 1024) + PLACEHOLDER
+    assert blank_dji_makernote(image) == image

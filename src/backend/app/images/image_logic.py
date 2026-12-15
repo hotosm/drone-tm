@@ -46,6 +46,8 @@ _FINGERPRINT_EDGE_BYTES = 64 * 1024
 # Some DJI drones write just this as the MakerNote. exifread (used by ODM) reads
 # it as an IFD and can crash on the bytes after it (OpenDroneMap/ODM#2077).
 _DJI_EMPTY_MAKERNOTE = b"DJI MakerNotes\x00"
+# EXIF APP1 is capped at 64 KiB + a little headroom
+_EXIF_SEARCH_LIMIT = 128 * 1024
 
 
 @functools.lru_cache(maxsize=1)
@@ -98,6 +100,8 @@ def _sanitize_exif_value(value: Any) -> Any:
 
 def blank_dji_makernote(image_bytes: bytes) -> bytes:
     """Zero the empty DJI MakerNote so exifread sees an empty IFD instead."""
+    if image_bytes.find(_DJI_EMPTY_MAKERNOTE, 0, _EXIF_SEARCH_LIMIT) == -1:
+        return image_bytes
     blank = bytes(len(_DJI_EMPTY_MAKERNOTE))
     return image_bytes.replace(_DJI_EMPTY_MAKERNOTE, blank, 1)
 
