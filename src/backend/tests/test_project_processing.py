@@ -22,7 +22,6 @@ _POLYGON = {
 # See project_logic for why these are retired.
 RETIRED_ODM_FLAGS = {
     "matcher-neighbors",
-    "use-hybrid-bundle-adjustment",
     "auto-boundary",
 }
 
@@ -339,6 +338,8 @@ async def test_process_drone_images_applies_grid_safe_odm_options(monkeypatch):
     # No sfm-algorithm flag is sent, so ODM uses its incremental default.
     assert "sfm-algorithm" not in names
     assert "rolling-shutter" in names
+    assert "sfm-no-partial" in names
+    assert "use-hybrid-bundle-adjustment" not in names
     assert "boundary" in names
     assert not (names & RETIRED_ODM_FLAGS)
 
@@ -596,6 +597,8 @@ async def test_process_all_drone_images_applies_grid_safe_odm_options(monkeypatc
     # ODM defaults to incremental SfM.
     assert "sfm-algorithm" not in names
     assert names["rolling-shutter"] is True
+    assert names["sfm-no-partial"] is True
+    assert names["use-hybrid-bundle-adjustment"] is True
     assert json.loads(names["boundary"])["type"] == "FeatureCollection"
     assert not (set(names) & RETIRED_ODM_FLAGS)
 
