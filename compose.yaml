@@ -50,12 +50,10 @@ services:
       - frontend-html:/project/src/backend/frontend_html
     env_file: .env
     environment:
-      # In dev the browser can't resolve docker DNS names like `s3`,
-      # so presigned URLs must use a host-accessible base.
-      S3_ENDPOINT_UPLOAD: ${S3_ENDPOINT_UPLOAD:-http://localhost:9000}
-      # In dev, use the host-exposed RustFS port for presigned URLs.
+      # In dev the browser can't resolve docker DNS names like `s3`, so use the
+      # host-exposed RustFS port. Upload/download URLs fall back to this.
       # (Path-rewriting proxies like `/s3` break S3 presigned signatures.)
-      S3_ENDPOINT_DOWNLOAD: ${S3_ENDPOINT_DOWNLOAD:-http://localhost:9000}
+      S3_ENDPOINT: ${S3_ENDPOINT:-${S3_ENDPOINT_UPLOAD:-http://localhost:9000}}
       # ScaleODM's API is host-networked, so it reaches the webhook via localhost.
       # Its Talos workflow pods can't use localhost for S3: `just start all` sets the gateway IP.
       SCALEODM_S3_ENDPOINT: ${SCALEODM_S3_ENDPOINT:-http://localhost:9000}
@@ -231,8 +229,7 @@ services:
     env_file: .env
     environment:
       QGIS_URL: ${QGIS_URL:-http://localhost:8080}
-      S3_ENDPOINT_UPLOAD: ${S3_ENDPOINT_UPLOAD:-http://localhost:9000}
-      S3_ENDPOINT_DOWNLOAD: ${S3_ENDPOINT_DOWNLOAD:-http://localhost:9000}
+      S3_ENDPOINT: ${S3_ENDPOINT:-${S3_ENDPOINT_UPLOAD:-http://localhost:9000}}
       SCALEODM_S3_ENDPOINT: ${SCALEODM_S3_ENDPOINT:-http://localhost:9000}
       BACKEND_URL_INTERNAL: ${BACKEND_URL_INTERNAL:-http://localhost:${BACKEND_WEB_APP_PORT:-8000}}
       DRAGONFLY_DSN: redis://localhost:6379/0

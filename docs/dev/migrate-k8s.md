@@ -119,10 +119,11 @@ After bucket creation, enable Transfer Acceleration on the bucket to improve upl
 
 Then set:
 
-- `S3_ENDPOINT_UPLOAD=https://<your-bucket>.s3-accelerate.amazonaws.com`
+- `S3_ENDPOINT_UPLOAD=https://s3-accelerate.amazonaws.com`
 - `S3_ENDPOINT=https://s3.<bucket-region>.amazonaws.com`
 
 `S3_ENDPOINT` keeps backend traffic off acceleration, so it can use an S3 gateway endpoint.
+If it's unset, the backend falls back to `S3_ENDPOINT_UPLOAD`, so existing deployments need to add it.
 
 ### Add CloudFront in front of S3 (recommended for downloads)
 
