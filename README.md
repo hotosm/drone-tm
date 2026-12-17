@@ -190,6 +190,30 @@ regional medians converted to USD where needed. Prices and availability vary;
 >
 > ❌ not supported.
 
+## Partners
+
+DroneTM is developed as a collaboration between the Humanitarian OpenStreetMap
+Team (HOT) and NAXA.
+
+<!-- markdownlint-disable -->
+<!-- prettier-ignore-start -->
+<table align="center">
+  <tr>
+    <td align="center" width="200">
+      <a href="https://www.hotosm.org"><img src="docs/images/hot_logo.png" alt="HOT logo" height="60" /></a>
+    </td>
+    <td align="center" width="200">
+      <a href="https://naxa.com.np"><img src="docs/images/naxa_logo.png" alt="NAXA logo" height="35" /></a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><a href="https://www.hotosm.org">Humanitarian OpenStreetMap Team</a></td>
+    <td align="center"><a href="https://naxa.com.np">NAXA</a></td>
+  </tr>
+</table>
+<!-- prettier-ignore-end -->
+<!-- markdownlint-restore -->
+
 ## Contribution
 
 DroneTM is an open-source project, and we welcome contributions from the community. Whether you're a developer, a drone pilot, or just passionate about mapping, you can get involved:
