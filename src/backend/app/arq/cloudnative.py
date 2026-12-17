@@ -149,6 +149,7 @@ def _generate_cog(src_path: Path, dst_path: Path) -> None:
     generation cheap and matches what tile-aware clients expect.
     """
     profile = cog_profiles.get("deflate")
+    profile["BIGTIFF"] = "IF_SAFER"
     cog_translate(
         str(src_path),
         str(dst_path),

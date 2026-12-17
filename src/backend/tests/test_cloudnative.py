@@ -182,6 +182,22 @@ async def test_generate_orthophoto_cog_already_ready_clears_generating(monkeypat
     )
 
 
+def test_generate_cog_requests_bigtiff(monkeypatch, tmp_path):
+    """Without BIGTIFF, orthophotos whose overviews push the temp file past
+    4GB corrupt it and hang the worker. Too large to reproduce here, so assert
+    on the creation options instead."""
+    captured = {}
+
+    def _fake_translate(_src, _dst, profile, **_kwargs):
+        captured.update(profile)
+
+    monkeypatch.setattr(cloudnative, "cog_translate", _fake_translate)
+
+    cloudnative._generate_cog(tmp_path / "in.tif", tmp_path / "out.tif")
+
+    assert captured["BIGTIFF"] == "IF_SAFER"
+
+
 # ── 3D worker: ready cleared before destructive delete ───────────────────────
 
 
