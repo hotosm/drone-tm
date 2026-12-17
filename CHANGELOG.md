@@ -1,3 +1,10 @@
+## 2026.16.6 (2026-12-17)
+
+### Fix
+
+- **backend**: ensure we use BIGTIFF=IF_SAFER for ortho conversion, else fails on big files
+- **images**: repair empty DJI MakerNote that makes ODM fail (#961)
+
 ## 2026.16.5 (2026-12-10)
 
 ### Fix
