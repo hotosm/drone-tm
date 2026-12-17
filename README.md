@@ -196,7 +196,7 @@ DroneTM is an open-source project, and we welcome contributions from the communi
 
 - **Fork the Repository**: <https://github.com/hotosm/drone-tm>
 - **Report Issues**: <https://github.com/hotosm/drone-tm/issues>
-- **Contribute Code**: Submit pull requests for new features or bug fixes.
+- **Contribute Code**: Submit pull requests for new features or bug fixes (see the [contributing guide](CONTRIBUTING.md)).
 
 Join us in transforming aerial mapping through community-powered drones and create a resilient future for all.
 

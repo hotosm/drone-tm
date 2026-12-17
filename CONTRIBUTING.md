@@ -53,7 +53,7 @@ but via Github issue is also possible.
 ## :handshake: Thank you
 
 Thank you very much in advance for your contributions!! Please ensure you refer
-to our **Code of Conduct**.
+to our [Code of Conduct][9].
 If you've read the guidelines, but are still not sure how to contribute on
 Github, please reach out to us via our Slack **#geospatial-tech-and-innovation**.
 
@@ -63,7 +63,10 @@ Github, please reach out to us via our Slack **#geospatial-tech-and-innovation**
 
 We operate the "Fork & Pull" model explained at [About Pull Requests][3]
 
-Further details of our development workflow can be found [here][6]
+Please branch from `dev`, and open your PR against `dev` (not `main`).
+
+Further details of our development workflow can be found [here][6].
+To run the project locally, see the [setup guide][10].
 
 ### If you are reporting a problem
 
@@ -160,6 +163,8 @@ please visit [this page](https://docs.hotosm.org/dev-practices)
 [3]: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests "About Pull Requests"
 [4]: https://www.markdownguide.org/ "Markdown format"
 [5]: https://pre-commit.com/ "Pre-commit"
-[6]: https://github.com/hotosm/drone-tm/blob/main/CONTRIBUTING.md "Contributing Guide"
+[6]: https://docs.hotosm.org/become-a-contributor/ "Become a contributor"
 [7]: https://slack.hotosm.org "HOT Slack"
 [8]: mailto:sysadmin@hotosm.org "Sysadmin email"
+[9]: https://hotosm.org/en/policies/hots-code-of-conduct/ "Code of Conduct"
+[10]: https://docs.drone.hotosm.org/dev/setup/ "Setup guide"
