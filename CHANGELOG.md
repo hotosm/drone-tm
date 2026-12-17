@@ -1,3 +1,9 @@
+## 2026.16.7 (2026-12-17)
+
+### Fix
+
+- **s3**: use separate S3_ENDPOINT for backend calls instead of accelerate (#962)
+
 ## 2026.16.6 (2026-12-17)
 
 ### Fix
