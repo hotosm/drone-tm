@@ -5,10 +5,11 @@ nothing here runs automatically when ODM finishes. Output paths are reused
 on every re-conversion (no version segment) - if the user reprocesses and
 re-converts, the new output overwrites the old one in place.
 
-* ``generate_orthophoto_cog`` - reprojects the project-level
-  ``odm_orthophoto.tif`` to EPSG:3857 and writes a Cloud-Optimized GeoTIFF
-  (with overviews) suitable for direct range-request reads from a MapLibre
-  client via ``@geomatico/maplibre-cog-protocol``.
+* ``generate_orthophoto_cog`` - reprojects the project orthophoto
+  (``output_orthophoto_url`` if set, else ODM's ``odm_orthophoto.tif``) to
+  EPSG:3857 and writes a Cloud-Optimized GeoTIFF (with overviews) suitable for
+  direct range-request reads from a MapLibre client via
+  ``@geomatico/maplibre-cog-protocol``. RGB output is lossy, for display only.
 
 * ``generate_3d_tiles`` - converts the textured OBJ output
   (``odm_texturing/odm_textured_model_geo.obj``) to 3D Tiles using the
@@ -28,7 +29,11 @@ import tempfile
 import uuid
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
+import aiohttp
+import morecantile
+import rasterio
 from app.config import settings
 from app.projects.s3_paths import (
     cloudnative_3d_tiles_prefix,
@@ -43,8 +48,11 @@ from app.s3 import (
     s3_object_exists,
 )
 from loguru import logger as log
-from rio_cogeo.cogeo import cog_translate
-from rio_cogeo.profiles import cog_profiles
+from rasterio.enums import ColorInterp
+from rasterio.shutil import copy as rio_copy
+from rasterio.vrt import WarpedVRT
+from rio_cogeo.cogeo import cog_validate
+from rio_cogeo.utils import get_web_optimized_params
 
 # Cache headers for cloudnative outputs. Paths are reused on re-conversion
 # so we can't go full "immutable"; a moderate max-age balances revalidation
@@ -62,6 +70,20 @@ _ORTHOPHOTO_KEY = "projects/{pid}/odm/odm_orthophoto/odm_orthophoto.tif"
 _TEXTURING_PREFIX = "projects/{pid}/odm/odm_texturing/"
 _REFERENCE_LLA_KEY = "projects/{pid}/odm/opensfm/reference_lla.json"
 _OBJ_FILE_NAME = "odm_textured_model_geo.obj"
+
+# Users can set output_orthophoto_url via the API, so only fetch from OAM buckets.
+_TRUSTED_ORTHO_HOSTS = {
+    f"{bucket}.{endpoint}"
+    for bucket in ("oin-hotosm", "oin-hotosm-prod", "oin-hotosm-temp")
+    for endpoint in ("s3.amazonaws.com", "s3.us-east-1.amazonaws.com")
+}
+
+# In bytes: rasterio doesn't treat small values as MB like GDAL does.
+_GDAL_CACHE_BYTES = 256 * 1024 * 1024
+_JPEG_QUALITY = 80
+
+# One conversion at a time per worker, to limit memory and disk use.
+_cog_lock = asyncio.Lock()
 
 # Columns we toggle on completion. Hardcoded list (not user input) so the
 # string-formatted UPDATEs below are not an injection risk.
@@ -141,24 +163,86 @@ async def _clear_generating_flag(
         log.warning("Failed to clear {} for project {}: {}", column, project_id, e)
 
 
+async def _get_ortho_override_url(db_pool: Any, project_id: uuid.UUID) -> str | None:
+    """Return the project's ``output_orthophoto_url``, or None if unset.
+
+    Raises ValueError if it isn't an https URL on a trusted host.
+    """
+    async with db_pool.connection() as conn:
+        cur = await conn.execute(
+            "SELECT output_orthophoto_url FROM projects WHERE id = %(pid)s",
+            {"pid": project_id},
+        )
+        row = await cur.fetchone()
+    url = row[0] if row else None
+    if not url:
+        return None
+    parts = urlsplit(url)
+    if parts.scheme != "https" or parts.netloc not in _TRUSTED_ORTHO_HOSTS:
+        raise ValueError(f"Untrusted output_orthophoto_url host: {parts.netloc}")
+    return url
+
+
+async def _download_url(url: str, dst_path: Path) -> None:
+    timeout = aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=60)
+    async with (
+        aiohttp.ClientSession(timeout=timeout) as session,
+        # A redirect could point outside the trusted hosts.
+        session.get(url, allow_redirects=False) as resp,
+    ):
+        if resp.status != 200:
+            raise RuntimeError(f"Downloading {url} failed: HTTP {resp.status}")
+        with dst_path.open("wb") as f:
+            async for chunk in resp.content.iter_chunked(1024 * 1024):
+                f.write(chunk)
+
+
 def _generate_cog(src_path: Path, dst_path: Path) -> None:
     """Reproject orthophoto to EPSG:3857 and write as a COG with overviews.
 
-    ``web_optimized=True`` reprojects to web-mercator and aligns the output to
-    the web-mercator tiling grid (power-of-2 sizes), which keeps overview
-    generation cheap and matches what tile-aware clients expect.
+    The output is aligned to the web-mercator tiling grid (power-of-2 sizes),
+    which matches what tile-aware clients expect. 8-bit RGB(A) is written as
+    JPEG with a transparency mask. Anything else (e.g. thermal) is lossless.
     """
-    profile = cog_profiles.get("deflate")
-    profile["BIGTIFF"] = "IF_SAFER"
-    cog_translate(
-        str(src_path),
-        str(dst_path),
-        profile,
-        web_optimized=True,
-        in_memory=False,
-        forward_band_tags=True,
-        quiet=True,
-    )
+    with (
+        rasterio.Env(GDAL_CACHEMAX=_GDAL_CACHE_BYTES),
+        rasterio.open(src_path) as src,
+    ):
+        has_alpha = ColorInterp.alpha in src.colorinterp
+        is_rgb = src.dtypes[0] == "uint8" and src.count == (4 if has_alpha else 3)
+
+        warp_options = get_web_optimized_params(
+            src, tms=morecantile.tms.get("WebMercatorQuad")
+        )
+        if is_rgb:
+            # Otherwise areas outside the imagery are black.
+            warp_options["add_alpha"] = not has_alpha
+            cog_options = {
+                "compress": "JPEG",
+                "quality": _JPEG_QUALITY,
+                "overview_resampling": "average",
+            }
+        else:
+            cog_options = {
+                "compress": "DEFLATE",
+                "predictor": "YES",
+                "overview_resampling": "nearest",
+            }
+
+        with WarpedVRT(src, **warp_options) as vrt:
+            rio_copy(
+                vrt,
+                dst_path,
+                driver="COG",
+                blocksize=512,
+                bigtiff="IF_SAFER",
+                num_threads=2,
+                **cog_options,
+            )
+
+    is_valid, errors, _ = cog_validate(dst_path, quiet=True)
+    if not is_valid:
+        raise RuntimeError(f"Generated COG is invalid: {errors}")
 
 
 def _run_obj2tiles(
@@ -271,10 +355,11 @@ async def generate_orthophoto_cog(
         src_key = _ORTHOPHOTO_KEY.format(pid=pid)
         dst_key = cloudnative_orthophoto_cog_key(pid)
 
-        src_exists = await asyncio.to_thread(
+        # Same precedence as the orthophoto download in the UI.
+        override_url = await _get_ortho_override_url(db_pool, pid)
+        if not override_url and not await asyncio.to_thread(
             s3_object_exists, settings.S3_BUCKET_NAME, src_key
-        )
-        if not src_exists:
+        ):
             log.warning(
                 "Orthophoto missing at s3://{}/{}; cannot generate COG",
                 settings.S3_BUCKET_NAME,
@@ -282,28 +367,34 @@ async def generate_orthophoto_cog(
             )
             return {"status": "skipped", "reason": "source_missing"}
 
-        with tempfile.TemporaryDirectory(prefix="cog-") as tmp:
-            tmp_path = Path(tmp)
-            src_path = tmp_path / "orthophoto.tif"
-            dst_path = tmp_path / "orthophoto_cog.tif"
+        async with _cog_lock:
+            with tempfile.TemporaryDirectory(prefix="cog-") as tmp:
+                src_path = Path(tmp) / "orthophoto.tif"
+                dst_path = Path(tmp) / "orthophoto_cog.tif"
 
-            log.info("Downloading orthophoto for project {}", pid)
-            await asyncio.to_thread(
-                get_file_from_bucket, settings.S3_BUCKET_NAME, src_key, str(src_path)
-            )
+                log.info("Downloading orthophoto for project {}", pid)
+                if override_url:
+                    await _download_url(override_url, src_path)
+                else:
+                    await asyncio.to_thread(
+                        get_file_from_bucket,
+                        settings.S3_BUCKET_NAME,
+                        src_key,
+                        str(src_path),
+                    )
 
-            log.info("Converting to web-mercator COG for project {}", pid)
-            await asyncio.to_thread(_generate_cog, src_path, dst_path)
+                log.info("Converting to web-mercator COG for project {}", pid)
+                await asyncio.to_thread(_generate_cog, src_path, dst_path)
 
-            log.info("Uploading COG to {}", dst_key)
-            await asyncio.to_thread(
-                add_file_to_bucket,
-                settings.S3_BUCKET_NAME,
-                str(dst_path),
-                dst_key,
-                content_type="image/tiff",
-                cache_control=_CACHE_CONTROL,
-            )
+                log.info("Uploading COG to {}", dst_key)
+                await asyncio.to_thread(
+                    add_file_to_bucket,
+                    settings.S3_BUCKET_NAME,
+                    str(dst_path),
+                    dst_key,
+                    content_type="image/tiff",
+                    cache_control=_CACHE_CONTROL,
+                )
 
         await _set_ready_flag(db_pool, pid, "cloud_ortho_ready")
         log.info("COG ready for project {}", pid)
