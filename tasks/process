@@ -22,7 +22,7 @@ set dotenv-load
 docker := env("DOCKER_ALIAS", if `command -v docker >/dev/null 2>&1 && echo found || echo missing` == "found" { "docker" } else { "nerdctl" })
 
 # DroneTM S3 config (from .env)
-dtm_endpoint := env("S3_ENDPOINT_UPLOAD", "http://localhost:9000")
+dtm_endpoint := env("S3_ENDPOINT", env("S3_ENDPOINT_UPLOAD", "http://localhost:9000"))
 dtm_bucket   := env("S3_BUCKET_NAME", "dtm-bucket")
 dtm_access   := env("S3_ACCESS_KEY", "admin")
 dtm_secret   := env("S3_SECRET_KEY", "somelongpassword")

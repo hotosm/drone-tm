@@ -67,12 +67,12 @@ def _create_client(endpoint: str) -> Minio:
 def s3_client() -> Minio:
     """S3 client for backend/worker operations.
 
-    Uses S3_ENDPOINT_UPLOAD for all backend operations.
+    Uses S3_ENDPOINT for all backend operations.
 
     Returns:
         Minio: Client configured for internal backend operations
     """
-    return _create_client(settings.S3_ENDPOINT_UPLOAD)
+    return _create_client(settings.S3_ENDPOINT)
 
 
 def _presign_client_for_upload() -> Minio:
@@ -162,7 +162,7 @@ def generate_presigned_get_url(
 
     By default, uses S3_ENDPOINT_DOWNLOAD (e.g., CloudFront) for browser-facing
     URLs. Pass ``internal=True`` for worker/backend downloads so the URL is
-    signed against S3_ENDPOINT_UPLOAD (the actual S3 endpoint) - S3 presigned
+    signed against S3_ENDPOINT (the actual S3 endpoint) - S3 presigned
     signatures are bound to the host they were generated for, so a URL signed
     for a CloudFront domain will fail with AccessDenied at the S3 origin.
 

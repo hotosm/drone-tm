@@ -154,8 +154,9 @@ setup:
   printf "S3 endpoint URL [http://localhost:9000]: "
   read s3_endpoint
   s3_endpoint="${s3_endpoint:-http://localhost:9000}"
-  just config update-dotenv S3_ENDPOINT_UPLOAD "$s3_endpoint"
-  just config update-dotenv S3_ENDPOINT_DOWNLOAD "$s3_endpoint"
+  just config update-dotenv S3_ENDPOINT "$s3_endpoint"
+  just config update-dotenv S3_ENDPOINT_UPLOAD ""
+  just config update-dotenv S3_ENDPOINT_DOWNLOAD ""
 
   printf "S3 bucket name [dtm-bucket]: "
   read s3_bucket
