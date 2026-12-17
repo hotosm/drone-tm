@@ -21,10 +21,14 @@ from __future__ import annotations
 import uuid
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
+import rasterio
 from app.arq import cloudnative
 from app.projects import project_routes
 from fastapi import HTTPException
+from rasterio.enums import Compression
+from rasterio.transform import from_origin
 
 from tests.test_project_processing import _FakeConn, _FakePool
 
@@ -81,6 +85,44 @@ def _stub_ready_flag(monkeypatch, *, value: bool) -> None:
     monkeypatch.setattr(cloudnative, "_get_ready_flag", _fake)
 
 
+def _stub_override_url(monkeypatch, url: str | None) -> None:
+    async def _fake(_pool, _pid):
+        return url
+
+    monkeypatch.setattr(cloudnative, "_get_ortho_override_url", _fake)
+
+
+class _OverrideUrlConn:
+    """Connection whose query returns a single ``output_orthophoto_url``."""
+
+    def __init__(self, url: str | None):
+        self._url = url
+
+    async def execute(self, _query, _params=None):
+        return self
+
+    async def fetchone(self):
+        return (self._url,)
+
+
+def _write_ortho(path, data: np.ndarray, **profile) -> None:
+    """Write a (bands, rows, cols) array as a UTM orthophoto at 10cm/px."""
+    count, height, width = data.shape
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        width=width,
+        height=height,
+        count=count,
+        dtype=data.dtype,
+        crs="EPSG:32737",
+        transform=from_origin(263_000, 9_863_000, 0.1, 0.1),
+        **profile,
+    ) as dst:
+        dst.write(data)
+
+
 # ── worker: SUCCESS-gated set_ready ──────────────────────────────────────────
 
 
@@ -116,6 +158,7 @@ async def test_generate_orthophoto_cog_happy_path(monkeypatch):
     ctx = {"db_pool": _FakePool(conn)}
 
     _stub_ready_flag(monkeypatch, value=False)
+    _stub_override_url(monkeypatch, None)
     monkeypatch.setattr(cloudnative, "s3_object_exists", lambda *a, **k: True)
     monkeypatch.setattr(cloudnative, "get_file_from_bucket", lambda *a, **k: None)
     monkeypatch.setattr(cloudnative, "_generate_cog", lambda *a, **k: None)
@@ -142,6 +185,7 @@ async def test_generate_orthophoto_cog_clears_generating_on_exception(monkeypatc
     ctx = {"db_pool": _FakePool(conn)}
 
     _stub_ready_flag(monkeypatch, value=False)
+    _stub_override_url(monkeypatch, None)
     monkeypatch.setattr(cloudnative, "s3_object_exists", lambda *a, **k: True)
     monkeypatch.setattr(cloudnative, "get_file_from_bucket", lambda *a, **k: None)
 
@@ -186,16 +230,113 @@ def test_generate_cog_requests_bigtiff(monkeypatch, tmp_path):
     """Without BIGTIFF, orthophotos whose overviews push the temp file past
     4GB corrupt it and hang the worker. Too large to reproduce here, so assert
     on the creation options instead."""
+    src = tmp_path / "in.tif"
+    _write_ortho(src, np.full((3, 64, 64), 120, dtype="uint8"))
     captured = {}
 
-    def _fake_translate(_src, _dst, profile, **_kwargs):
-        captured.update(profile)
+    def _fake_copy(_src, _dst, **options):
+        captured.update(options)
 
-    monkeypatch.setattr(cloudnative, "cog_translate", _fake_translate)
+    monkeypatch.setattr(cloudnative, "rio_copy", _fake_copy)
+    monkeypatch.setattr(cloudnative, "cog_validate", lambda *a, **k: (True, [], []))
 
-    cloudnative._generate_cog(tmp_path / "in.tif", tmp_path / "out.tif")
+    cloudnative._generate_cog(src, tmp_path / "out.tif")
 
-    assert captured["BIGTIFF"] == "IF_SAFER"
+    assert captured["bigtiff"] == "IF_SAFER"
+
+
+@pytest.mark.asyncio
+async def test_generate_orthophoto_cog_uses_override_url(monkeypatch):
+    """An orthophoto hosted on OAM is converted even with no ODM output in S3."""
+    url = "https://oin-hotosm-temp.s3.us-east-1.amazonaws.com/a/0/b.tif"
+    downloaded = []
+
+    async def _fake_download(source, _dst):
+        downloaded.append(source)
+
+    _stub_ready_flag(monkeypatch, value=False)
+    _stub_override_url(monkeypatch, url)
+    monkeypatch.setattr(cloudnative, "s3_object_exists", lambda *a, **k: False)
+    monkeypatch.setattr(cloudnative, "_download_url", _fake_download)
+    monkeypatch.setattr(cloudnative, "_generate_cog", lambda *a, **k: None)
+    monkeypatch.setattr(cloudnative, "add_file_to_bucket", lambda *a, **k: None)
+
+    result = await cloudnative.generate_orthophoto_cog(
+        {"db_pool": _FakePool(_RecordingConn())}, project_id=str(uuid.uuid4())
+    )
+
+    assert result["status"] == "completed"
+    assert downloaded == [url]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://oin-hotosm-temp.s3.us-east-1.amazonaws.com/a.tif",
+        "https://169.254.169.254/latest/meta-data/",
+        "https://oin-hotosm-temp.s3.us-east-1.amazonaws.com.evil.example/a.tif",
+        "https://oin-hotosm-temp.s3.us-east-1.amazonaws.com@evil.example/a.tif",
+    ],
+)
+async def test_ortho_override_url_rejects_untrusted_hosts(url):
+    with pytest.raises(ValueError, match="Untrusted"):
+        await cloudnative._get_ortho_override_url(
+            _FakePool(_OverrideUrlConn(url)), uuid.uuid4()
+        )
+
+
+# ── COG output ───────────────────────────────────────────────────────────────
+
+
+def test_generate_cog_rgb_is_jpeg_with_transparent_edges(tmp_path):
+    """Areas outside the imagery must be transparent in the viewer, not black."""
+    src, dst = tmp_path / "in.tif", tmp_path / "out.tif"
+    _write_ortho(src, np.full((3, 1200, 1200), 120, dtype="uint8"))
+
+    cloudnative._generate_cog(src, dst)
+
+    with rasterio.open(dst) as cog:
+        assert cog.crs.to_epsg() == 3857
+        assert cog.count == 3
+        assert cog.compression == Compression.jpeg
+        assert cog.overviews(1)
+        mask = cog.dataset_mask()
+        assert mask[0, 0] == 0
+        assert mask[cog.height // 2, cog.width // 2] == 255
+        assert cog.read(1)[mask == 255].mean() == pytest.approx(120, abs=2)
+
+
+def test_generate_cog_keeps_source_transparency(tmp_path):
+    """ODM's alpha band carries over as the COG's mask."""
+    src, dst = tmp_path / "in.tif", tmp_path / "out.tif"
+    data = np.full((4, 1200, 1200), 120, dtype="uint8")
+    data[3, :, :600] = 0
+    data[3, :, 600:] = 255
+    _write_ortho(src, data, photometric="RGB", alpha="YES")
+
+    cloudnative._generate_cog(src, dst)
+
+    with rasterio.open(dst) as cog:
+        assert cog.count == 3
+        mask_row = cog.dataset_mask()[cog.height // 2]
+        assert mask_row[cog.width // 4] == 0
+        assert mask_row[cog.width * 5 // 8] == 255
+
+
+def test_generate_cog_thermal_is_lossless(tmp_path):
+    """Temperatures must survive exactly, so no JPEG."""
+    src, dst = tmp_path / "in.tif", tmp_path / "out.tif"
+    temperatures = np.linspace(10, 45, 1200 * 1200, dtype="float32")
+    _write_ortho(src, temperatures.reshape(1, 1200, 1200), nodata=-9999)
+
+    cloudnative._generate_cog(src, dst)
+
+    with rasterio.open(dst) as cog:
+        assert cog.dtypes == ("float32",)
+        assert cog.nodata == -9999
+        values = cog.read(1)
+        assert np.isin(values[values != -9999], temperatures).all()
 
 
 # ── 3D worker: ready cleared before destructive delete ───────────────────────
