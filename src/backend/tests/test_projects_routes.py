@@ -8,7 +8,13 @@ from types import SimpleNamespace
 import pytest
 from app.arq.tasks import get_redis_pool
 from app.db.enums import State, UserRole
-from app.projects import project_deps, project_logic, project_routes, project_schemas
+from app.projects import (
+    oam,
+    project_deps,
+    project_logic,
+    project_routes,
+    project_schemas,
+)
 from app.users.user_deps import login_required
 from app.users.user_schemas import AuthUser
 from fastapi import BackgroundTasks, HTTPException
@@ -417,6 +423,39 @@ def test_project_info_serializes_project_planning_metadata(monkeypatch):
     assert data["gsd_cm_px"] == 2.5
     assert data["altitude_from_ground"] == 74.25
     assert data["task_split_dimension"] == 400
+
+
+def _project_info_with_oam(monkeypatch, **overrides):
+    monkeypatch.setattr(
+        project_schemas, "maybe_presign_s3_key", lambda *_args, **_kwargs: None
+    )
+    monkeypatch.setattr(
+        project_schemas, "check_file_exists", lambda *_args, **_kwargs: False
+    )
+    return project_schemas.ProjectInfo(
+        id=uuid.uuid4(),
+        name="OAM Link",
+        outline=None,
+        author_id="101039844375937810000",
+        created_at=datetime(2026, 5, 7, tzinfo=timezone.utc),
+        **overrides,
+    )
+
+
+def test_project_info_exposes_oam_link_for_published_item(monkeypatch):
+    """Anyone viewing a published project gets the OAM catalogue link."""
+    project = _project_info_with_oam(
+        monkeypatch, oam_upload_status="UPLOADED", oam_item_id="abc123"
+    )
+
+    assert project.oam_browser_url == oam.item_links("abc123").browser_url
+    assert project.model_dump(mode="json")["oam_browser_url"].endswith("/abc123")
+
+
+def test_project_info_has_no_oam_link_without_item(monkeypatch):
+    project = _project_info_with_oam(monkeypatch, oam_upload_status="UPLOADING")
+
+    assert project.oam_browser_url is None
 
 
 @pytest.mark.asyncio
