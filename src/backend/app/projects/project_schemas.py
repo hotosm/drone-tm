@@ -822,6 +822,9 @@ class ProjectInfo(BaseModel):
     image_processing_status: str | None = None
     oam_upload_status: str | None = None
     oam_item_id: str | None = None
+    # Public OAM catalogue page for the published item, so anyone viewing the
+    # project (not only its author) can find where the imagery was published.
+    oam_browser_url: str | None = None
     cloud_ortho_ready: bool = False
     cloud_mesh_ready: bool = False
     cloud_ortho_generating: bool = False
@@ -998,6 +1001,20 @@ class ProjectInfo(BaseModel):
             label="mesh_glb_url",
         )
 
+        return values
+
+    @model_validator(mode="after")
+    def set_oam_browser_url(cls, values):
+        """Link to the published OAM item, once one is recorded."""
+        if not values.oam_item_id:
+            values.oam_browser_url = None
+            return values
+
+        # Imported here: app.projects.oam imports project_logic, which
+        # imports this module.
+        from app.projects.oam import item_links
+
+        values.oam_browser_url = item_links(values.oam_item_id).browser_url
         return values
 
     @model_validator(mode="after")
