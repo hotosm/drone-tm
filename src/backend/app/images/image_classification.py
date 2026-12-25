@@ -1591,12 +1591,16 @@ class ImageClassifier:
         params = {"task_id": str(task_id), "project_id": str(project_id)}
         async with db.cursor(row_factory=dict_row) as cur:
             await cur.execute(
-                "SELECT 1 FROM tasks WHERE id=%(task_id)s AND project_id=%(project_id)s", params)
+                "SELECT 1 FROM tasks WHERE id=%(task_id)s AND project_id=%(project_id)s",
+                params,
+            )
             if not await cur.fetchone():
                 raise ValueError(f"Task {task_id} not found in project {project_id}")
             await cur.execute(
                 "SELECT state FROM task_events WHERE project_id=%(project_id)s "
-                "AND task_id=%(task_id)s ORDER BY created_at DESC LIMIT 1", params)
+                "AND task_id=%(task_id)s ORDER BY created_at DESC LIMIT 1",
+                params,
+            )
             latest = await cur.fetchone()
             # Duplicate rows of this task's images go too, or dedup would
             # flag the same photos when uploaded again.
@@ -1606,34 +1610,57 @@ class ImageClassifier:
                 "(status=%(duplicate)s AND hash_md5 IN (SELECT hash_md5 FROM "
                 "project_images WHERE project_id=%(project_id)s AND "
                 "task_id=%(task_id)s)))",
-                {**params, "duplicate": ImageStatus.DUPLICATE.value})
+                {**params, "duplicate": ImageStatus.DUPLICATE.value},
+            )
             rows = await cur.fetchall()
         deleted, failed, deleted_s3 = await ImageClassifier._delete_images(db, rows)
         if failed:
-            raise RuntimeError(f"Storage delete failed for {failed} image(s); not reset")
+            raise RuntimeError(
+                f"Storage delete failed for {failed} image(s); not reset"
+            )
         prefix = f"projects/{project_id}/{task_id}/"
-        odm = await run_in_threadpool(delete_objects_by_prefix, settings.S3_BUCKET_NAME, prefix + "odm/")
+        odm = await run_in_threadpool(
+            delete_objects_by_prefix, settings.S3_BUCKET_NAME, prefix + "odm/"
+        )
         # Sweep processing copies left in the task folder without a row.
-        await run_in_threadpool(delete_objects_by_prefix, settings.S3_BUCKET_NAME, prefix + "images/")
-        if await run_in_threadpool(delete_objects, settings.S3_BUCKET_NAME, [prefix + "odm_import.zip"]):
+        await run_in_threadpool(
+            delete_objects_by_prefix, settings.S3_BUCKET_NAME, prefix + "images/"
+        )
+        if await run_in_threadpool(
+            delete_objects, settings.S3_BUCKET_NAME, [prefix + "odm_import.zip"]
+        ):
             raise RuntimeError("ODM import delete failed; not reset")
         prev = latest["state"] if latest else None
         async with db.cursor() as cur:
             await cur.execute(
                 "UPDATE tasks SET total_image_uploaded=0, assets_url=NULL, "
                 "odm_task_uuid=NULL, odm_endpoint_used=NULL "
-                "WHERE id=%(task_id)s AND project_id=%(project_id)s", params)
+                "WHERE id=%(task_id)s AND project_id=%(project_id)s",
+                params,
+            )
             if prev != State.FULLY_FLOWN.name:
                 await cur.execute(
                     "INSERT INTO task_events (event_id, project_id, task_id, user_id, state, comment, updated_at, created_at) "
                     "VALUES (gen_random_uuid(), %(project_id)s, %(task_id)s, %(user_id)s, %(state)s, %(comment)s, now(), now())",
-                    {**params, "user_id": str(actor_user_id), "state": State.FULLY_FLOWN.name,
-                     "comment": f"Imagery/ODM deleted by {actor_name}; reset to FULLY_FLOWN."})
+                    {
+                        **params,
+                        "user_id": str(actor_user_id),
+                        "state": State.FULLY_FLOWN.name,
+                        "comment": f"Imagery/ODM deleted by {actor_name}; reset to FULLY_FLOWN.",
+                    },
+                )
         await db.commit()
-        return {"message": "Task imagery deleted successfully", "project_id": str(project_id),
-                "task_id": str(task_id), "deleted_count": deleted, "deleted_s3_count": deleted_s3,
-                "deleted_odm_count": odm, "failed_count": 0, "previous_state": prev,
-                "state": State.FULLY_FLOWN.name}
+        return {
+            "message": "Task imagery deleted successfully",
+            "project_id": str(project_id),
+            "task_id": str(task_id),
+            "deleted_count": deleted,
+            "deleted_s3_count": deleted_s3,
+            "deleted_odm_count": odm,
+            "failed_count": 0,
+            "previous_state": prev,
+            "state": State.FULLY_FLOWN.name,
+        }
 
     @staticmethod
     async def delete_image(
