@@ -1111,5 +1111,12 @@
   "individual_project_oam_legacy_search": "Search OpenAerialMap",
   "individual_project_oam_legacy_confirm": "Publish again anyway",
   "individual_project_oam_legacy_cancel": "Cancel",
-  "proj_desc_oam_view_published": "View on OpenAerialMap"
+  "proj_desc_oam_view_published": "View on OpenAerialMap",
+  "image_review_delete_task_imagery": "Delete Task Imagery",
+  "image_review_delete_task_imagery_title": "Delete all imagery for this task?",
+  "image_review_delete_task_imagery_body": "This permanently deletes every uploaded image for this task and its ODM outputs, then resets the task to Fully Flown so you can start from scratch. This cannot be undone.",
+  "image_review_delete_task_imagery_confirm_title": "Are you absolutely sure?",
+  "image_review_delete_task_imagery_confirm_body": "If processing is running, it will fail when its images and outputs are removed. Deleted imagery and ODM outputs cannot be recovered.",
+  "image_review_delete_task_imagery_success": "Task imagery deleted. The task has been reset to Fully Flown.",
+  "image_review_failed_delete_task_imagery": "Failed to delete task imagery"
 }

@@ -19,6 +19,7 @@ import {
   rejectImage,
   assignImageToTask,
   deleteInvalidImages,
+  deleteTaskImagery,
   ProjectReviewData,
   ProjectMapData,
   TaskGroup,
@@ -86,6 +87,7 @@ const TaskAccordionContent = ({
   imageRefs,
   onVerifyTask,
   onCleanup,
+  onDeleteTaskImagery,
   onImageClick,
   onImageDoubleClick,
 }: {
@@ -99,6 +101,8 @@ const TaskAccordionContent = ({
   imageRefs: React.MutableRefObject<Record<string, HTMLDivElement | null>>;
   onVerifyTask: (taskId: string, taskIndex: number) => void;
   onCleanup: () => void;
+  onDeleteTaskImagery: (taskId: string, taskIndex: number) => void;
+  onDeleteTaskImagery: (taskId: string, taskIndex: number) => void;
   onImageClick: (
     image: TaskGroupImage,
     event: React.MouseEvent,
@@ -166,6 +170,17 @@ const TaskAccordionContent = ({
             }}
           >
             {m.image_review_verify_task_on_map()}
+          </Button>
+          <Button
+            variant="ghost"
+            className="naxatw-ml-3 naxatw-bg-red naxatw-text-white"
+            leftIcon="delete"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDeleteTaskImagery(group.task_id!, group.project_task_index || 0);
+            }}
+          >
+            {m.image_review_delete_task_imagery()}
           </Button>
         </div>
       ) : (
@@ -317,6 +332,7 @@ const VirtualizedAccordionList = ({
   imageRefs,
   onVerifyTask,
   onCleanup,
+  onDeleteTaskImagery,
   onImageClick,
   onImageDoubleClick,
 }: {
@@ -432,6 +448,7 @@ const VirtualizedAccordionList = ({
                   imageRefs={imageRefs}
                   onVerifyTask={onVerifyTask}
                   onCleanup={onCleanup}
+                  onDeleteTaskImagery={onDeleteTaskImagery}
                   onImageClick={onImageClick}
                   onImageDoubleClick={onImageDoubleClick}
                 />
@@ -1281,6 +1298,33 @@ ${safeReason && ["rejected", "unmatched", "invalid_exif", "duplicate"].includes(
     },
   });
 
+  const [deleteTaskTarget, setDeleteTaskTarget] = useState<{
+    taskId: string;
+    taskIndex: number;
+    step: 1 | 2;
+  } | null>(null);
+
+  const deleteTaskImageryMutation = useMutation({
+    mutationFn: (taskId: string) => deleteTaskImagery(projectId, taskId),
+    onSuccess: () => {
+      toast.success(m.image_review_delete_task_imagery_success());
+      queryClient.invalidateQueries({ queryKey: ["projectReview", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["projectMapData", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: ["project-task-states", projectId],
+      });
+      setDeleteTaskTarget(null);
+    },
+    onError: (error: any) => {
+      const message =
+        error?.response?.data?.detail ||
+        error.message ||
+        m.image_review_failed_delete_task_imagery();
+      toast.error(message);
+      setDeleteTaskTarget(null);
+    },
+  });
+
   const handleImageClick = async (image: TaskGroupImage, imageUrls?: Record<string, ImageUrls>) => {
     const urls = imageUrls?.[image.id];
     // Show thumbnail immediately while we fetch full-resolution
@@ -2079,6 +2123,9 @@ ${safeReason && ["rejected", "unmatched", "invalid_exif", "duplicate"].includes(
                   setVerificationModal({ isOpen: true, taskId, taskIndex })
                 }
                 onCleanup={() => setShowCleanupConfirm(true)}
+                onDeleteTaskImagery={(taskId, taskIndex) =>
+                  setDeleteTaskTarget({ taskId, taskIndex, step: 1 })
+                }
                 onImageClick={handleSidebarImageClick}
                 onImageDoubleClick={handleImageClick}
               />
@@ -2295,6 +2342,51 @@ ${safeReason && ["rejected", "unmatched", "invalid_exif", "duplicate"].includes(
       )}
 
       {/* Cleanup invalid imagery confirmation dialog */}
+      {deleteTaskTarget && (
+        <div className="naxatw-fixed naxatw-inset-0 naxatw-z-[10000] naxatw-flex naxatw-items-center naxatw-justify-center naxatw-bg-black naxatw-bg-opacity-50">
+          <div className="naxatw-w-full naxatw-max-w-md naxatw-rounded-lg naxatw-bg-white naxatw-p-6 naxatw-shadow-xl">
+            <div className="naxatw-mb-4 naxatw-flex naxatw-items-center naxatw-gap-3">
+              <span className="material-icons naxatw-text-red-500 naxatw-text-3xl">warning</span>
+              <h3 className="naxatw-text-lg naxatw-font-semibold naxatw-text-gray-900">
+                {deleteTaskTarget.step === 1
+                  ? m.image_review_delete_task_imagery_title()
+                  : m.image_review_delete_task_imagery_confirm_title()}
+              </h3>
+            </div>
+            <p className="naxatw-mb-6 naxatw-text-gray-600">
+              {deleteTaskTarget.step === 1
+                ? m.image_review_delete_task_imagery_body()
+                : m.image_review_delete_task_imagery_confirm_body()}
+            </p>
+            <div className="naxatw-flex naxatw-justify-end naxatw-gap-3">
+              <Button
+                variant="outline"
+                className="naxatw-border-gray-300"
+                onClick={() => setDeleteTaskTarget(null)}
+                disabled={deleteTaskImageryMutation.isPending}
+              >
+                {m.common_cancel()}
+              </Button>
+              <Button
+                variant="ghost"
+                className="naxatw-bg-red naxatw-text-white"
+                onClick={() =>
+                  deleteTaskTarget.step === 1
+                    ? setDeleteTaskTarget({ ...deleteTaskTarget, step: 2 })
+                    : deleteTaskImageryMutation.mutate(deleteTaskTarget.taskId)
+                }
+                disabled={deleteTaskImageryMutation.isPending}
+                leftIcon="delete"
+              >
+                {deleteTaskImageryMutation.isPending
+                  ? m.common_deleting()
+                  : m.common_confirm()}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showCleanupConfirm && (
         <div className="naxatw-fixed naxatw-inset-0 naxatw-z-[10000] naxatw-flex naxatw-items-center naxatw-justify-center naxatw-bg-black naxatw-bg-opacity-50">
           <div className="naxatw-w-full naxatw-max-w-md naxatw-rounded-lg naxatw-bg-white naxatw-p-6 naxatw-shadow-xl">

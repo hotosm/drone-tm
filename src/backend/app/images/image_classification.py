@@ -10,7 +10,7 @@ from typing import Any, Literal
 import cv2
 import numpy as np
 from app.config import settings
-from app.db.enums import ImageStatus, is_thermal
+from app.db.enums import ImageStatus, State, is_thermal
 from app.images.exif_values import (
     drone_metadata,
     resolve_gimbal_pitch,
@@ -22,6 +22,7 @@ from app.images.solar_position import (
 )
 from app.s3 import (
     delete_objects,
+    delete_objects_by_prefix,
     get_obj_from_bucket,
     maybe_presign_s3_key,
     move_file_within_bucket,
@@ -1578,6 +1579,144 @@ class ImageClassifier:
             "deleted_count": deleted_count,
             "deleted_s3_count": deleted_s3_count,
             "failed_count": failed_count,
+        }
+
+    @staticmethod
+    async def delete_task_imagery(
+        db: Connection,
+        project_id: uuid.UUID,
+        task_id: uuid.UUID,
+        actor_user_id: str,
+        actor_name: str,
+    ) -> dict:
+        """Delete all imagery and ODM outputs for one task and reset it.
+
+        The task returns to FULLY_FLOWN so imagery can be uploaded again
+        from scratch. Deletion is deliberately not blocked while ODM
+        processing is running: removing the inputs/outputs makes that job
+        fail, which is preferable to keeping imagery the project creator
+        asked to discard. Cancelling the ScaleODM job itself is a follow-up.
+
+        If any image object cannot be deleted, its row is kept and the
+        task state / ODM outputs are left untouched so the caller can retry.
+        """
+        async with db.cursor(row_factory=dict_row) as cur:
+            await cur.execute(
+                """
+                SELECT id, odm_task_uuid
+                FROM tasks
+                WHERE id = %(task_id)s AND project_id = %(project_id)s
+                """,
+                {"task_id": str(task_id), "project_id": str(project_id)},
+            )
+            task = await cur.fetchone()
+            if not task:
+                raise ValueError(
+                    f"Task {task_id} not found in project {project_id}"
+                )
+
+            await cur.execute(
+                """
+                SELECT state
+                FROM task_events
+                WHERE project_id = %(project_id)s AND task_id = %(task_id)s
+                ORDER BY created_at DESC
+                LIMIT 1
+                """,
+                {"task_id": str(task_id), "project_id": str(project_id)},
+            )
+            latest_event = await cur.fetchone()
+
+            await cur.execute(
+                """
+                SELECT id, s3_key, thumbnail_url, status
+                FROM project_images
+                WHERE project_id = %(project_id)s AND task_id = %(task_id)s
+                """,
+                {"task_id": str(task_id), "project_id": str(project_id)},
+            )
+            rows = await cur.fetchall()
+
+        (
+            deleted_count,
+            failed_count,
+            deleted_s3_count,
+        ) = await ImageClassifier._delete_images(db, rows)
+        if failed_count:
+            raise RuntimeError(
+                f"Failed to delete storage objects for {failed_count} "
+                f"image(s) in task {task_id}; task state was not reset"
+            )
+
+        odm_prefix = f"projects/{project_id}/{task_id}/odm/"
+        deleted_odm_count = await run_in_threadpool(
+            delete_objects_by_prefix, settings.S3_BUCKET_NAME, odm_prefix
+        )
+        # A queued ODM import for this task is also an output-side artefact
+        # that would resurrect deleted results if it ran after the reset.
+        failed_import_keys = await run_in_threadpool(
+            delete_objects,
+            settings.S3_BUCKET_NAME,
+            [f"projects/{project_id}/{task_id}/odm_import.zip"],
+        )
+        if failed_import_keys:
+            raise RuntimeError(
+                f"Failed to delete ODM import for task {task_id}; "
+                "task state was not reset"
+            )
+
+        previous_state = latest_event["state"] if latest_event else None
+        async with db.cursor() as cur:
+            await cur.execute(
+                """
+                UPDATE tasks
+                SET total_image_uploaded = 0,
+                    assets_url = NULL,
+                    odm_task_uuid = NULL,
+                    odm_endpoint_used = NULL
+                WHERE id = %(task_id)s AND project_id = %(project_id)s
+                """,
+                {"task_id": str(task_id), "project_id": str(project_id)},
+            )
+            if previous_state != State.FULLY_FLOWN.name:
+                await cur.execute(
+                    """
+                    INSERT INTO task_events
+                        (event_id, project_id, task_id, user_id, state,
+                         comment, updated_at, created_at)
+                    VALUES
+                        (gen_random_uuid(), %(project_id)s, %(task_id)s,
+                         %(user_id)s, %(state)s, %(comment)s, now(), now())
+                    """,
+                    {
+                        "project_id": str(project_id),
+                        "task_id": str(task_id),
+                        "user_id": str(actor_user_id),
+                        "state": State.FULLY_FLOWN.name,
+                        "comment": (
+                            "Task imagery and ODM outputs deleted by "
+                            f"{actor_name}; task reset to FULLY_FLOWN "
+                            "to start from scratch."
+                        ),
+                    },
+                )
+        await db.commit()
+
+        log.info(
+            f"Deleted {deleted_count} images, {deleted_s3_count} image "
+            f"S3 objects and {deleted_odm_count} ODM objects for task "
+            f"{task_id} in project {project_id}"
+        )
+        return {
+            "message": "Task imagery deleted successfully",
+            "project_id": str(project_id),
+            "task_id": str(task_id),
+            "deleted_count": deleted_count,
+            "deleted_s3_count": deleted_s3_count,
+            "deleted_odm_count": deleted_odm_count,
+            "failed_count": 0,
+            "previous_state": previous_state,
+            "state": State.FULLY_FLOWN.name,
         }
 
     @staticmethod
