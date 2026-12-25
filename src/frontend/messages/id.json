@@ -1111,5 +1111,13 @@
   "individual_project_oam_legacy_search": "Cari di OpenAerialMap",
   "individual_project_oam_legacy_confirm": "Tetap publikasikan lagi",
   "individual_project_oam_legacy_cancel": "Batal",
-  "proj_desc_oam_view_published": "Lihat di OpenAerialMap"
+  "proj_desc_oam_view_published": "Lihat di OpenAerialMap",
+  "image_review_delete_task_imagery": "Hapus Citra Tugas",
+  "image_review_delete_task_imagery_title": "Hapus semua citra untuk tugas ini?",
+  "image_review_delete_task_imagery_body": "Ini menghapus permanen setiap gambar yang diunggah untuk tugas ini beserta hasil ODM-nya, lalu mengembalikan tugas ke status Sudah diterbangkan sepenuhnya agar bisa dimulai dari awal. Tindakan ini tidak dapat dibatalkan.",
+  "image_review_delete_task_imagery_confirm_title": "Apakah Anda benar-benar yakin?",
+  "image_review_delete_task_imagery_confirm_body": "Jika pemrosesan sedang berjalan, pemrosesan akan gagal saat gambar dan hasilnya dihapus. Citra dan hasil ODM yang dihapus tidak dapat dipulihkan.",
+  "image_review_delete_task_imagery_success": "Citra tugas dihapus. Tugas dikembalikan ke status Sudah diterbangkan sepenuhnya.",
+  "image_review_failed_delete_task_imagery": "Gagal menghapus citra tugas",
+  "image_review_delete_task_imagery_type_prompt": "Ketik nomor tugas {index} untuk konfirmasi."
 }

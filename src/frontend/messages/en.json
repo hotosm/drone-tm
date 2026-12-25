@@ -1118,5 +1118,6 @@
   "image_review_delete_task_imagery_confirm_title": "Are you absolutely sure?",
   "image_review_delete_task_imagery_confirm_body": "If processing is running, it will fail when its images and outputs are removed. Deleted imagery and ODM outputs cannot be recovered.",
   "image_review_delete_task_imagery_success": "Task imagery deleted. The task has been reset to Fully Flown.",
-  "image_review_failed_delete_task_imagery": "Failed to delete task imagery"
+  "image_review_failed_delete_task_imagery": "Failed to delete task imagery",
+  "image_review_delete_task_imagery_type_prompt": "Type the task number {index} to confirm."
 }

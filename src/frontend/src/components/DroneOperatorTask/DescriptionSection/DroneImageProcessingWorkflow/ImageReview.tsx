@@ -30,6 +30,7 @@ import {
 import { FlexColumn, FlexRow } from "@Components/common/Layouts";
 import Accordion from "@Components/common/Accordion";
 import { Button } from "@Components/RadixComponents/Button";
+import { Input } from "@Components/common/FormUI";
 import { toast } from "react-toastify";
 import MapContainer from "@Components/common/MapLibreComponents/MapContainer";
 import VectorLayer from "@Components/common/MapLibreComponents/Layers/VectorLayer";
@@ -101,7 +102,6 @@ const TaskAccordionContent = ({
   imageRefs: React.MutableRefObject<Record<string, HTMLDivElement | null>>;
   onVerifyTask: (taskId: string, taskIndex: number) => void;
   onCleanup: () => void;
-  onDeleteTaskImagery: (taskId: string, taskIndex: number) => void;
   onDeleteTaskImagery: (taskId: string, taskIndex: number) => void;
   onImageClick: (
     image: TaskGroupImage,
@@ -348,6 +348,7 @@ const VirtualizedAccordionList = ({
   imageRefs: React.MutableRefObject<Record<string, HTMLDivElement | null>>;
   onVerifyTask: (taskId: string, taskIndex: number) => void;
   onCleanup: () => void;
+  onDeleteTaskImagery: (taskId: string, taskIndex: number) => void;
   onImageClick: (
     image: TaskGroupImage,
     event: React.MouseEvent,
@@ -1303,6 +1304,12 @@ ${safeReason && ["rejected", "unmatched", "invalid_exif", "duplicate"].includes(
     taskIndex: number;
     step: 1 | 2;
   } | null>(null);
+  // Step 2 asks for the task number to be typed before anything is deleted.
+  const [deleteTaskTyped, setDeleteTaskTyped] = useState("");
+  const closeDeleteTask = () => {
+    setDeleteTaskTarget(null);
+    setDeleteTaskTyped("");
+  };
 
   const deleteTaskImageryMutation = useMutation({
     mutationFn: (taskId: string) => deleteTaskImagery(projectId, taskId),
@@ -1313,7 +1320,7 @@ ${safeReason && ["rejected", "unmatched", "invalid_exif", "duplicate"].includes(
       queryClient.invalidateQueries({
         queryKey: ["project-task-states", projectId],
       });
-      setDeleteTaskTarget(null);
+      closeDeleteTask();
     },
     onError: (error: any) => {
       const message =
@@ -1321,7 +1328,7 @@ ${safeReason && ["rejected", "unmatched", "invalid_exif", "duplicate"].includes(
         error.message ||
         m.image_review_failed_delete_task_imagery();
       toast.error(message);
-      setDeleteTaskTarget(null);
+      closeDeleteTask();
     },
   });
 
@@ -2341,12 +2348,12 @@ ${safeReason && ["rejected", "unmatched", "invalid_exif", "duplicate"].includes(
         </div>
       )}
 
-      {/* Cleanup invalid imagery confirmation dialog */}
+      {/* Delete task imagery: warning, then type the task number */}
       {deleteTaskTarget && (
         <div className="naxatw-fixed naxatw-inset-0 naxatw-z-[10000] naxatw-flex naxatw-items-center naxatw-justify-center naxatw-bg-black naxatw-bg-opacity-50">
           <div className="naxatw-w-full naxatw-max-w-md naxatw-rounded-lg naxatw-bg-white naxatw-p-6 naxatw-shadow-xl">
             <div className="naxatw-mb-4 naxatw-flex naxatw-items-center naxatw-gap-3">
-              <span className="material-icons naxatw-text-red-500 naxatw-text-3xl">warning</span>
+              <span className="material-icons naxatw-text-3xl naxatw-text-red">warning</span>
               <h3 className="naxatw-text-lg naxatw-font-semibold naxatw-text-gray-900">
                 {deleteTaskTarget.step === 1
                   ? m.image_review_delete_task_imagery_title()
@@ -2358,11 +2365,27 @@ ${safeReason && ["rejected", "unmatched", "invalid_exif", "duplicate"].includes(
                 ? m.image_review_delete_task_imagery_body()
                 : m.image_review_delete_task_imagery_confirm_body()}
             </p>
+            {deleteTaskTarget.step === 2 && (
+              <div className="naxatw-mb-6">
+                <p className="naxatw-mb-2 naxatw-text-sm naxatw-font-medium naxatw-text-gray-900">
+                  {m.image_review_delete_task_imagery_type_prompt({
+                    index: String(deleteTaskTarget.taskIndex),
+                  })}
+                </p>
+                <Input
+                  value={deleteTaskTyped}
+                  onChange={(e) => setDeleteTaskTyped(e.target.value)}
+                  placeholder={String(deleteTaskTarget.taskIndex)}
+                  autoComplete="off"
+                  disabled={deleteTaskImageryMutation.isPending}
+                />
+              </div>
+            )}
             <div className="naxatw-flex naxatw-justify-end naxatw-gap-3">
               <Button
                 variant="outline"
                 className="naxatw-border-gray-300"
-                onClick={() => setDeleteTaskTarget(null)}
+                onClick={closeDeleteTask}
                 disabled={deleteTaskImageryMutation.isPending}
               >
                 {m.common_cancel()}
@@ -2375,7 +2398,11 @@ ${safeReason && ["rejected", "unmatched", "invalid_exif", "duplicate"].includes(
                     ? setDeleteTaskTarget({ ...deleteTaskTarget, step: 2 })
                     : deleteTaskImageryMutation.mutate(deleteTaskTarget.taskId)
                 }
-                disabled={deleteTaskImageryMutation.isPending}
+                disabled={
+                  deleteTaskImageryMutation.isPending ||
+                  (deleteTaskTarget.step === 2 &&
+                    deleteTaskTyped.trim() !== String(deleteTaskTarget.taskIndex))
+                }
                 leftIcon="delete"
               >
                 {deleteTaskImageryMutation.isPending ? m.common_deleting() : m.common_confirm()}
@@ -2385,6 +2412,7 @@ ${safeReason && ["rejected", "unmatched", "invalid_exif", "duplicate"].includes(
         </div>
       )}
 
+      {/* Cleanup invalid imagery confirmation dialog */}
       {showCleanupConfirm && (
         <div className="naxatw-fixed naxatw-inset-0 naxatw-z-[10000] naxatw-flex naxatw-items-center naxatw-justify-center naxatw-bg-black naxatw-bg-opacity-50">
           <div className="naxatw-w-full naxatw-max-w-md naxatw-rounded-lg naxatw-bg-white naxatw-p-6 naxatw-shadow-xl">

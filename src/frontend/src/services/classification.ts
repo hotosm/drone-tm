@@ -410,9 +410,6 @@ export const deleteTaskImage = async (
 };
 
 /**
- * Delete all invalid/unmatched images for a project (rejected, invalid_exif, unmatched, duplicate)
- */
-/**
  * Delete all imagery and ODM outputs for a task and reset it to FULLY_FLOWN.
  * Restricted server-side to the project creator and superusers.
  */
@@ -436,6 +433,9 @@ export const deleteTaskImagery = async (
   return response.data;
 };
 
+/**
+ * Delete all invalid/unmatched images for a project (rejected, invalid_exif, unmatched, duplicate)
+ */
 export const deleteInvalidImages = async (
   projectId: string,
 ): Promise<{
