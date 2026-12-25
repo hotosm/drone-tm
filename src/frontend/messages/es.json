@@ -1111,13 +1111,5 @@
   "individual_project_oam_legacy_search": "Buscar en OpenAerialMap",
   "individual_project_oam_legacy_confirm": "Publicar de nuevo de todos modos",
   "individual_project_oam_legacy_cancel": "Cancelar",
-  "proj_desc_oam_view_published": "Ver en OpenAerialMap",
-  "image_review_delete_task_imagery": "Eliminar imágenes de la tarea",
-  "image_review_delete_task_imagery_title": "¿Eliminar todas las imágenes de esta tarea?",
-  "image_review_delete_task_imagery_body": "Esto elimina para siempre todas las imágenes subidas para esta tarea y sus resultados de ODM, y luego vuelve la tarea a Totalmente sobrevolada para empezar de cero. No se puede deshacer.",
-  "image_review_delete_task_imagery_confirm_title": "¿Está completamente seguro?",
-  "image_review_delete_task_imagery_confirm_body": "Si el procesamiento está en curso, fallará al eliminar sus imágenes y resultados. Las imágenes y los resultados de ODM eliminados no se pueden recuperar.",
-  "image_review_delete_task_imagery_success": "Imágenes de la tarea eliminadas. La tarea volvió a Totalmente sobrevolada.",
-  "image_review_failed_delete_task_imagery": "No se pudieron eliminar las imágenes de la tarea",
-  "image_review_delete_task_imagery_type_prompt": "Escriba el número de tarea {index} para confirmar."
+  "proj_desc_oam_view_published": "Ver en OpenAerialMap"
 }

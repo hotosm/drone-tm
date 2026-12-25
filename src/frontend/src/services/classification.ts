@@ -410,30 +410,6 @@ export const deleteTaskImage = async (
 };
 
 /**
- * Delete all imagery and ODM outputs for a task and reset it to FULLY_FLOWN.
- * Restricted server-side to the project creator and superusers.
- */
-export const deleteTaskImagery = async (
-  projectId: string,
-  taskId: string,
-): Promise<{
-  message: string;
-  project_id: string;
-  task_id: string;
-  deleted_count: number;
-  deleted_s3_count: number;
-  deleted_odm_count: number;
-  failed_count: number;
-  previous_state: string | null;
-  state: string;
-}> => {
-  const response = await authenticated(api).delete(
-    `/projects/${projectId}/tasks/${taskId}/imagery/`,
-  );
-  return response.data;
-};
-
-/**
  * Delete all invalid/unmatched images for a project (rejected, invalid_exif, unmatched, duplicate)
  */
 export const deleteInvalidImages = async (

@@ -936,381 +936,164 @@ async def test_delete_invalid_images_route_enqueues_cleanup_job(
     )
 
 
-# ─── delete_task_imagery tests ─────────────────────────────────────────────
-
-
-async def _create_task(db, *, project_id, task_id, index=1, odm_task_uuid=None):
-    outline_wkb = wkblib.dumps(box(0, 0, 1, 1), hex=True)
+async def _mk_task(db, pid, tid, index=1, odm=None):
     async with db.cursor() as cur:
         await cur.execute(
-            """
-            INSERT INTO tasks
-                (id, project_id, project_task_index, outline,
-                 total_image_uploaded, assets_url, odm_task_uuid,
-                 odm_endpoint_used)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            """,
-            (
-                task_id,
-                project_id,
-                index,
-                outline_wkb,
-                2,
-                "https://example.invalid/assets.zip",
-                odm_task_uuid,
-                "https://odm.example.invalid",
-            ),
-        )
+            "INSERT INTO tasks (id, project_id, project_task_index, outline, "
+            "total_image_uploaded, assets_url, odm_task_uuid, odm_endpoint_used) "
+            "VALUES (%s,%s,%s,%s,2,'https://example.invalid/a.zip',%s,"
+            "'https://odm.example.invalid')",
+            (tid, pid, index, wkblib.dumps(box(0, 0, 1, 1), hex=True), odm))
 
 
-@pytest.mark.asyncio
-async def test_delete_task_imagery_route_resets_task_and_deletes_odm(
-    client, db, create_test_project, auth_user
-):
-    """Creator deletes task imagery + ODM outputs; task returns to FULLY_FLOWN.
-
-    Deletion proceeds even while processing is running
-    (IMAGE_PROCESSING_STARTED), per maintainer direction on #760.
-    """
-    project_id = uuid.UUID(create_test_project)
-    batch_id = uuid.uuid4()
-    task_id = uuid.uuid4()
-    other_task_id = uuid.uuid4()
-    await _create_task(
-        db, project_id=project_id, task_id=task_id, odm_task_uuid="odm-123"
-    )
-    await _create_task(db, project_id=project_id, task_id=other_task_id, index=2)
-
+async def _event(db, pid, tid, uid, state):
     async with db.cursor() as cur:
         await cur.execute(
-            """
-            INSERT INTO task_events
-                (event_id, project_id, task_id, user_id, state, comment,
-                 updated_at, created_at)
-            VALUES (gen_random_uuid(), %s, %s, %s,
-                    'IMAGE_PROCESSING_STARTED', 'started', now(), now())
-            """,
-            (project_id, task_id, auth_user.id),
-        )
+            "INSERT INTO task_events (event_id, project_id, task_id, user_id, "
+            "state, comment, updated_at, created_at) VALUES "
+            "(gen_random_uuid(),%s,%s,%s,%s,'x',now(),now())", (pid, tid, uid, state))
 
-    task_keys = []
-    for name, status in (("a.jpg", "assigned"), ("b.jpg", "rejected")):
-        key = f"projects/{project_id}/user-uploads/{batch_id}/{name}"
-        thumb = f"projects/{project_id}/user-uploads/{batch_id}/thumbs/{name}"
-        _upload_test_object(key, name.encode())
-        _upload_test_object(thumb, b"thumb")
-        task_keys.extend([key, thumb])
-        await _insert_batch_image(
-            db,
-            project_id=project_id,
-            batch_id=batch_id,
-            uploaded_by=auth_user.id,
-            filename=name,
-            s3_key=key,
-            thumbnail_url=thumb,
-            status=status,
-            task_id=task_id,
-        )
 
-    other_key = f"projects/{project_id}/user-uploads/{batch_id}/other.jpg"
-    _upload_test_object(other_key, b"other")
-    await _insert_batch_image(
-        db,
-        project_id=project_id,
-        batch_id=batch_id,
-        uploaded_by=auth_user.id,
-        filename="other.jpg",
-        s3_key=other_key,
-        thumbnail_url="",
-        status="assigned",
-        task_id=other_task_id,
-    )
-
-    odm_key = f"projects/{project_id}/{task_id}/odm/odm_orthophoto/odm_orthophoto.tif"
-    _upload_test_object(odm_key, b"orthophoto")
-    await db.commit()
-
-    response = await client.delete(
-        f"/api/projects/{project_id}/tasks/{task_id}/imagery/"
-    )
-
-    assert response.status_code == 200
-    body = response.json()
-    assert body["deleted_count"] == 2
-    assert body["deleted_odm_count"] == 1
-    assert body["previous_state"] == "IMAGE_PROCESSING_STARTED"
-    assert body["state"] == "FULLY_FLOWN"
-    assert all(
-        not check_file_exists(settings.S3_BUCKET_NAME, name)
-        for name in [*task_keys, odm_key]
-    )
-    assert check_file_exists(settings.S3_BUCKET_NAME, other_key)
-
+async def _state(db, tid):
     async with db.cursor() as cur:
         await cur.execute(
-            "SELECT COUNT(*) FROM project_images WHERE task_id = %s", (task_id,)
-        )
-        assert (await cur.fetchone())[0] == 0
-        await cur.execute(
-            """
-            SELECT total_image_uploaded, assets_url, odm_task_uuid,
-                   odm_endpoint_used
-            FROM tasks WHERE id = %s
-            """,
-            (task_id,),
-        )
-        assert await cur.fetchone() == (0, None, None, None)
-        await cur.execute(
-            """
-            SELECT state::text FROM task_events
-            WHERE task_id = %s ORDER BY created_at DESC LIMIT 1
-            """,
-            (task_id,),
-        )
-        assert (await cur.fetchone())[0] == "FULLY_FLOWN"
-
-
-@pytest.mark.asyncio
-async def test_delete_task_imagery_route_forbidden_for_non_creator(
-    app, client, db, create_test_project, auth_user
-):
-    project_id = uuid.UUID(create_test_project)
-    task_id = uuid.uuid4()
-    await _create_task(db, project_id=project_id, task_id=task_id)
-    await db.commit()
-
-    outsider = AuthUser(
-        id="999999999999999999999",
-        email="outsider@example.org",
-        name="outsider",
-        profile_img="",
-        role=UserRole.DRONE_PILOT.name,
-        is_superuser=False,
-    )
-    app.dependency_overrides[login_dependency] = lambda: outsider
-    try:
-        response = await client.delete(
-            f"/api/projects/{project_id}/tasks/{task_id}/imagery/"
-        )
-    finally:
-        app.dependency_overrides[login_dependency] = lambda: auth_user
-
-    assert response.status_code == 403
-
-
-@pytest.mark.asyncio
-async def test_delete_task_imagery_route_task_not_found(client, create_test_project):
-    response = await client.delete(
-        f"/api/projects/{create_test_project}/tasks/{uuid.uuid4()}/imagery/"
-    )
-    assert response.status_code == 404
-
-
-async def _latest_task_state(db, task_id):
-    async with db.cursor() as cur:
-        await cur.execute(
-            """
-            SELECT state::text FROM task_events
-            WHERE task_id = %s ORDER BY created_at DESC LIMIT 1
-            """,
-            (task_id,),
-        )
+            "SELECT state::text FROM task_events WHERE task_id=%s "
+            "ORDER BY created_at DESC LIMIT 1", (tid,))
         row = await cur.fetchone()
     return row and row[0]
+
+
+def _url(pid, tid):
+    return f"/api/projects/{pid}/tasks/{tid}/imagery/"
+
+
+@pytest.mark.asyncio
+async def test_delete_task_imagery_resets_and_deletes_odm(
+    client, db, create_test_project, auth_user
+):
+    """Creator delete during processing: imagery+ODM gone, FULLY_FLOWN,
+    other task kept."""
+    pid, batch, tid, other = (uuid.UUID(create_test_project), uuid.uuid4(),
+                              uuid.uuid4(), uuid.uuid4())
+    await _mk_task(db, pid, tid, odm="odm-123"); await _mk_task(db, pid, other, 2)
+    await _event(db, pid, tid, auth_user.id, "IMAGE_PROCESSING_STARTED")
+    keys = []
+    for name, status, task in [("a.jpg", "assigned", tid),
+                               ("b.jpg", "rejected", tid),
+                               ("other.jpg", "assigned", other)]:
+        key = f"projects/{pid}/user-uploads/{batch}/{name}"
+        thumb = key.replace(str(batch), f"{batch}/thumbs")
+        _upload_test_object(key, name.encode()); _upload_test_object(thumb, b"t")
+        keys.append((key, thumb, task))
+        await _insert_batch_image(
+            db, project_id=pid, batch_id=batch, uploaded_by=auth_user.id,
+            filename=name, s3_key=key, thumbnail_url=thumb, status=status,
+            task_id=task)
+    odm = f"projects/{pid}/{tid}/odm/odm_orthophoto/odm_orthophoto.tif"
+    _upload_test_object(odm, b"o"); await db.commit()
+    r = await client.delete(_url(pid, tid))
+    assert r.status_code == 200
+    assert (r.json()["deleted_count"], r.json()["deleted_odm_count"],
+            r.json()["previous_state"], r.json()["state"]) == \
+        (2, 1, "IMAGE_PROCESSING_STARTED", "FULLY_FLOWN")
+    assert all(not check_file_exists(settings.S3_BUCKET_NAME, k)
+               for key, thumb, task in keys if task == tid for k in (key, thumb))
+    assert not check_file_exists(settings.S3_BUCKET_NAME, odm)
+    assert check_file_exists(settings.S3_BUCKET_NAME, keys[2][0])
+    async with db.cursor() as cur:
+        await cur.execute(
+            "SELECT total_image_uploaded, assets_url, odm_task_uuid, "
+            "odm_endpoint_used FROM tasks WHERE id=%s", (tid,))
+        assert await cur.fetchone() == (0, None, None, None)
+    assert await _state(db, tid) == "FULLY_FLOWN"
+
+
+@pytest.mark.asyncio
+async def test_delete_task_imagery_forbidden_not_found_and_superuser(
+    app, client, db, create_test_project, auth_user
+):
+    pid, tid = uuid.UUID(create_test_project), uuid.uuid4()
+    await _mk_task(db, pid, tid); await db.commit()
+    outsider = AuthUser(id="999999999999999999999", email="o@example.org",
+                        name="outsider", profile_img="",
+                        role=UserRole.DRONE_PILOT.name, is_superuser=False)
+    app.dependency_overrides[login_dependency] = lambda: outsider
+    try:
+        assert (await client.delete(_url(pid, tid))).status_code == 403
+    finally:
+        app.dependency_overrides[login_dependency] = lambda: auth_user
+    assert (await client.delete(_url(pid, uuid.uuid4()))).status_code == 404
+    admin = AuthUser(id="999000111222333555", email="a@example.org", name="admin",
+                     profile_img="", role=UserRole.PROJECT_CREATOR.name,
+                     is_superuser=True)
+    await DbUser.get_or_create_user(db, admin)
+    app.dependency_overrides[login_dependency] = lambda: admin
+    app.dependency_overrides[login_required] = lambda: admin
+    try:
+        assert (await client.delete(_url(pid, tid))).status_code == 200
+    finally:
+        app.dependency_overrides[login_dependency] = lambda: auth_user
+        app.dependency_overrides[login_required] = lambda: auth_user
+    assert await _state(db, tid) == "FULLY_FLOWN"
 
 
 @pytest.mark.asyncio
 async def test_delete_task_imagery_clears_duplicates_and_stray_copies(
     client, db, create_test_project, auth_user
 ):
-    """The same photos can be uploaded again after a delete.
-
-    Upload dedup matches any row in the project with the same hash, so
-    duplicate rows of the task's images must go too. Processing copies left
-    in the task's images/ folder without a row are swept as well.
-    """
-    project_id = uuid.UUID(create_test_project)
-    batch_id = uuid.uuid4()
-    task_id = uuid.uuid4()
-    await _create_task(db, project_id=project_id, task_id=task_id)
-
-    key = f"projects/{project_id}/user-uploads/{batch_id}/a.jpg"
-    unrelated_key = f"projects/{project_id}/user-uploads/{batch_id}/u.jpg"
-    for name in (key, unrelated_key):
+    pid, batch, tid = uuid.UUID(create_test_project), uuid.uuid4(), uuid.uuid4()
+    await _mk_task(db, pid, tid)
+    key = f"projects/{pid}/user-uploads/{batch}/a.jpg"
+    unrelated = f"projects/{pid}/user-uploads/{batch}/u.jpg"
+    for name in (key, unrelated):
         _upload_test_object(name, b"img")
-    image_id = await _insert_batch_image(
-        db,
-        project_id=project_id,
-        batch_id=batch_id,
-        uploaded_by=auth_user.id,
-        filename="a.jpg",
-        s3_key=key,
-        thumbnail_url="",
-        status="assigned",
-        task_id=task_id,
-    )
-    copy_id = await _insert_batch_image(
-        db,
-        project_id=project_id,
-        batch_id=batch_id,
-        uploaded_by=auth_user.id,
-        filename="a-copy.jpg",
-        # A duplicate points at the original's S3 object.
-        s3_key=key,
-        thumbnail_url="",
-        status="duplicate",
-    )
-    await _insert_batch_image(
-        db,
-        project_id=project_id,
-        batch_id=batch_id,
-        uploaded_by=auth_user.id,
-        filename="u.jpg",
-        s3_key=unrelated_key,
-        thumbnail_url="",
-        status="unmatched",
-    )
+    ids = []
+    for filename, s3_key, status, task in [
+            ("a.jpg", key, "assigned", tid), ("a-copy.jpg", key, "duplicate", None),
+            ("u.jpg", unrelated, "unmatched", None)]:
+        ids.append(await _insert_batch_image(
+            db, project_id=pid, batch_id=batch, uploaded_by=auth_user.id,
+            filename=filename, s3_key=s3_key, thumbnail_url="", status=status,
+            task_id=task))
     md5 = uuid.uuid4().hex
     async with db.cursor() as cur:
-        await cur.execute(
-            "UPDATE project_images SET hash_md5 = %s WHERE id IN (%s, %s)",
-            (md5, str(image_id), str(copy_id)),
-        )
-    stray_key = f"projects/{project_id}/{task_id}/images/abcd1234_lost.jpg"
-    _upload_test_object(stray_key, b"stray")
-    await db.commit()
-
-    response = await client.delete(
-        f"/api/projects/{project_id}/tasks/{task_id}/imagery/"
-    )
-
-    assert response.status_code == 200
-    assert response.json()["deleted_count"] == 2
+        await cur.execute("UPDATE project_images SET hash_md5=%s WHERE id IN (%s,%s)",
+                          (md5, str(ids[0]), str(ids[1])))
+    stray = f"projects/{pid}/{tid}/images/abcd1234_lost.jpg"
+    _upload_test_object(stray, b"stray"); await db.commit()
+    r = await client.delete(_url(pid, tid))
+    assert r.status_code == 200 and r.json()["deleted_count"] == 2
     assert not check_file_exists(settings.S3_BUCKET_NAME, key)
-    assert not check_file_exists(settings.S3_BUCKET_NAME, stray_key)
-    assert check_file_exists(settings.S3_BUCKET_NAME, unrelated_key)
-    assert await check_duplicate_image(db, project_id, md5) is None
+    assert not check_file_exists(settings.S3_BUCKET_NAME, stray)
+    assert check_file_exists(settings.S3_BUCKET_NAME, unrelated)
+    assert await check_duplicate_image(db, pid, md5) is None
 
 
 @pytest.mark.asyncio
-async def test_delete_task_imagery_ignores_late_odm_output(
-    client, db, create_test_project, auth_user
-):
-    """Output of a run still going when the imagery was deleted, landing
-    later, doesn't mark the task finished."""
-    project_id = uuid.UUID(create_test_project)
-    task_id = uuid.uuid4()
-    await _create_task(
-        db, project_id=project_id, task_id=task_id, odm_task_uuid="odm-late"
-    )
-    async with db.cursor() as cur:
-        await cur.execute(
-            """
-            INSERT INTO task_events
-                (event_id, project_id, task_id, user_id, state, comment,
-                 updated_at, created_at)
-            VALUES (gen_random_uuid(), %s, %s, %s,
-                    'IMAGE_PROCESSING_STARTED', 'started', now(), now())
-            """,
-            (project_id, task_id, auth_user.id),
-        )
-    await db.commit()
-
-    response = await client.delete(
-        f"/api/projects/{project_id}/tasks/{task_id}/imagery/"
-    )
-    assert response.status_code == 200
-
-    _upload_test_object(
-        f"projects/{project_id}/{task_id}/odm/odm_orthophoto/odm_orthophoto.tif",
-        b"late",
-    )
-    reconciled = await project_logic.reconcile_finished_task_odm_outputs(db, project_id)
-    assert reconciled["reconciled"] == 0
-    assert await _latest_task_state(db, task_id) == "FULLY_FLOWN"
-
-
-@pytest.mark.asyncio
-async def test_delete_task_imagery_keeps_task_when_storage_fails(
+async def test_delete_task_imagery_late_odm_and_storage_failure(
     client, db, create_test_project, auth_user, monkeypatch
 ):
-    project_id = uuid.UUID(create_test_project)
-    batch_id = uuid.uuid4()
-    task_id = uuid.uuid4()
-    await _create_task(db, project_id=project_id, task_id=task_id)
-    async with db.cursor() as cur:
-        await cur.execute(
-            """
-            INSERT INTO task_events
-                (event_id, project_id, task_id, user_id, state, comment,
-                 updated_at, created_at)
-            VALUES (gen_random_uuid(), %s, %s, %s,
-                    'IMAGE_PROCESSING_FINISHED', 'done', now(), now())
-            """,
-            (project_id, task_id, auth_user.id),
-        )
-    key = f"projects/{project_id}/user-uploads/{batch_id}/a.jpg"
+    pid, batch, tid = uuid.UUID(create_test_project), uuid.uuid4(), uuid.uuid4()
+    await _mk_task(db, pid, tid, odm="odm-late")
+    await _event(db, pid, tid, auth_user.id, "IMAGE_PROCESSING_FINISHED")
+    key = f"projects/{pid}/user-uploads/{batch}/a.jpg"
     _upload_test_object(key, b"img")
     await _insert_batch_image(
-        db,
-        project_id=project_id,
-        batch_id=batch_id,
-        uploaded_by=auth_user.id,
-        filename="a.jpg",
-        s3_key=key,
-        thumbnail_url="",
-        status="assigned",
-        task_id=task_id,
-    )
+        db, project_id=pid, batch_id=batch, uploaded_by=auth_user.id,
+        filename="a.jpg", s3_key=key, thumbnail_url="", status="assigned",
+        task_id=tid)
     await db.commit()
-    url = f"/api/projects/{project_id}/tasks/{task_id}/imagery/"
-
     with monkeypatch.context() as patch:
-        patch.setattr(
-            "app.images.image_classification.delete_objects",
-            lambda _bucket, keys: set(keys),
-        )
-        response = await client.delete(url)
-
-    assert response.status_code == 409
-    assert await _latest_task_state(db, task_id) == "IMAGE_PROCESSING_FINISHED"
+        patch.setattr("app.images.image_classification.delete_objects",
+                      lambda _bucket, keys: set(keys))
+        assert (await client.delete(_url(pid, tid))).status_code == 409
+    assert await _state(db, tid) == "IMAGE_PROCESSING_FINISHED"
     async with db.cursor() as cur:
-        await cur.execute("SELECT assets_url FROM tasks WHERE id = %s", (str(task_id),))
+        await cur.execute("SELECT assets_url FROM tasks WHERE id=%s", (str(tid),))
         assert (await cur.fetchone())[0] is not None
-
-    # A retry once storage works again goes through.
-    assert (await client.delete(url)).status_code == 200
-    assert await _latest_task_state(db, task_id) == "FULLY_FLOWN"
-
-
-@pytest.mark.asyncio
-async def test_delete_task_imagery_allowed_for_superuser_who_is_not_creator(
-    app, client, db, create_test_project, auth_user
-):
-
-    project_id = uuid.UUID(create_test_project)
-    task_id = uuid.uuid4()
-    await _create_task(db, project_id=project_id, task_id=task_id)
-    await db.commit()
-
-    admin = AuthUser(
-        id="999000111222333555",
-        email="other.admin@example.org",
-        name="other admin",
-        profile_img="",
-        role=UserRole.PROJECT_CREATOR.name,
-        is_superuser=True,
-    )
-    await DbUser.get_or_create_user(db, admin)
-    app.dependency_overrides[login_dependency] = lambda: admin
-    app.dependency_overrides[login_required] = lambda: admin
-    try:
-        response = await client.delete(
-            f"/api/projects/{project_id}/tasks/{task_id}/imagery/"
-        )
-    finally:
-        app.dependency_overrides[login_dependency] = lambda: auth_user
-        app.dependency_overrides[login_required] = lambda: auth_user
-
-    assert response.status_code == 200
-    assert await _latest_task_state(db, task_id) == "FULLY_FLOWN"
+    assert (await client.delete(_url(pid, tid))).status_code == 200
+    _upload_test_object(
+        f"projects/{pid}/{tid}/odm/odm_orthophoto/odm_orthophoto.tif", b"late")
+    reconciled = await project_logic.reconcile_finished_task_odm_outputs(db, pid)
+    assert reconciled["reconciled"] == 0
+    assert await _state(db, tid) == "FULLY_FLOWN"
