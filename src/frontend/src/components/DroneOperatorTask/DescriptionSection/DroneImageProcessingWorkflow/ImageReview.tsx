@@ -2378,9 +2378,7 @@ ${safeReason && ["rejected", "unmatched", "invalid_exif", "duplicate"].includes(
                 disabled={deleteTaskImageryMutation.isPending}
                 leftIcon="delete"
               >
-                {deleteTaskImageryMutation.isPending
-                  ? m.common_deleting()
-                  : m.common_confirm()}
+                {deleteTaskImageryMutation.isPending ? m.common_deleting() : m.common_confirm()}
               </Button>
             </div>
           </div>

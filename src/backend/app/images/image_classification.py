@@ -1611,9 +1611,7 @@ class ImageClassifier:
             )
             task = await cur.fetchone()
             if not task:
-                raise ValueError(
-                    f"Task {task_id} not found in project {project_id}"
-                )
+                raise ValueError(f"Task {task_id} not found in project {project_id}")
 
             await cur.execute(
                 """

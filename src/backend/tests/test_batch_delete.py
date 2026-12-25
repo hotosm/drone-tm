@@ -1097,9 +1097,7 @@ async def test_delete_task_imagery_route_forbidden_for_non_creator(
 
 
 @pytest.mark.asyncio
-async def test_delete_task_imagery_route_task_not_found(
-    client, create_test_project
-):
+async def test_delete_task_imagery_route_task_not_found(client, create_test_project):
     response = await client.delete(
         f"/api/projects/{create_test_project}/tasks/{uuid.uuid4()}/imagery/"
     )
