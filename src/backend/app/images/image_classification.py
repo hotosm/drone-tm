@@ -1625,13 +1625,32 @@ class ImageClassifier:
             )
             latest_event = await cur.fetchone()
 
+            # Duplicates of this task's images go too: upload dedup matches any
+            # row with the same hash, so a leftover duplicate would block the
+            # same photos from being uploaded again.
             await cur.execute(
                 """
                 SELECT id, s3_key, thumbnail_url, status
                 FROM project_images
-                WHERE project_id = %(project_id)s AND task_id = %(task_id)s
+                WHERE project_id = %(project_id)s
+                AND (
+                    task_id = %(task_id)s
+                    OR (
+                        status = %(duplicate)s
+                        AND hash_md5 IN (
+                            SELECT hash_md5
+                            FROM project_images
+                            WHERE project_id = %(project_id)s
+                            AND task_id = %(task_id)s
+                        )
+                    )
+                )
                 """,
-                {"task_id": str(task_id), "project_id": str(project_id)},
+                {
+                    "task_id": str(task_id),
+                    "project_id": str(project_id),
+                    "duplicate": ImageStatus.DUPLICATE.value,
+                },
             )
             rows = await cur.fetchall()
 
@@ -1649,6 +1668,12 @@ class ImageClassifier:
         odm_prefix = f"projects/{project_id}/{task_id}/odm/"
         deleted_odm_count = await run_in_threadpool(
             delete_objects_by_prefix, settings.S3_BUCKET_NAME, odm_prefix
+        )
+        # Processing copies left in the task folder without a row of their own.
+        await run_in_threadpool(
+            delete_objects_by_prefix,
+            settings.S3_BUCKET_NAME,
+            f"projects/{project_id}/{task_id}/images/",
         )
         # A queued ODM import for this task is also an output-side artefact
         # that would resurrect deleted results if it ran after the reset.
