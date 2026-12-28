@@ -822,6 +822,7 @@ class ProjectInfo(BaseModel):
     image_processing_status: str | None = None
     oam_upload_status: str | None = None
     oam_item_id: str | None = None
+    oam_browser_url: str | None = None
     cloud_ortho_ready: bool = False
     cloud_mesh_ready: bool = False
     cloud_ortho_generating: bool = False
@@ -998,6 +999,15 @@ class ProjectInfo(BaseModel):
             label="mesh_glb_url",
         )
 
+        return values
+
+    @model_validator(mode="after")
+    def set_oam_browser_url(cls, values):
+        if values.oam_item_id:
+            # local import, oam.py imports this module via project_logic
+            from app.projects.oam import item_links
+
+            values.oam_browser_url = item_links(values.oam_item_id).browser_url
         return values
 
     @model_validator(mode="after")

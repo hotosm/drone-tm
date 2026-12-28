@@ -353,6 +353,17 @@ const DescriptionSection = ({
               {projectData?.oam_upload_status === "UPLOADING"
                 ? m.proj_desc_oam_status_awaiting()
                 : formatString(projectData?.oam_upload_status)}
+              {projectData?.oam_browser_url && (
+                <a
+                  href={projectData.oam_browser_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="naxatw-ml-2 naxatw-inline-flex naxatw-items-center naxatw-gap-1 naxatw-text-blue-700 naxatw-underline-offset-2 hover:naxatw-underline"
+                >
+                  {m.individual_project_oam_view_in_browser()}
+                  <i className="material-icons naxatw-text-base">open_in_new</i>
+                </a>
+              )}
             </DetailRow>
           )}
         </dl>
