@@ -6,7 +6,7 @@ classification_routes.py router through the ASGI test client.
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 
 import pytest
@@ -1407,3 +1407,82 @@ async def test_flight_conditions_suggestion_forbidden_for_other_users(
     response = await client.get(url)
 
     assert response.status_code == 403
+
+
+# ─── reconcile_stuck_classification ──────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("claimed_hours_ago", "last_result_hours_ago", "restarted"),
+    [
+        pytest.param(7, None, True, id="job died before any result"),
+        pytest.param(9, 7, True, id="job died part way"),
+        pytest.param(5, None, False, id="claimed too recently"),
+        pytest.param(9, 1, False, id="long job still producing results"),
+    ],
+)
+async def test_reconcile_stuck_classification(
+    db,
+    auth_user,
+    create_test_project,
+    arq_test_ctx,
+    claimed_hours_ago,
+    last_result_hours_ago,
+    restarted,
+):
+    project_id = create_test_project
+    now = datetime.now(timezone.utc)
+    await _insert_image(
+        db,
+        project_id=project_id,
+        uploaded_by=auth_user.id,
+        status="classifying",
+        classified_at=now - timedelta(hours=claimed_hours_ago),
+    )
+    if last_result_hours_ago is not None:
+        await _insert_image(
+            db,
+            project_id=project_id,
+            uploaded_by=auth_user.id,
+            status="assigned",
+            classified_at=now - timedelta(hours=last_result_hours_ago),
+        )
+
+    # Swept twice, as the cron can run again before a worker picks up the job
+    await arq_tasks.reconcile_stuck_classification(arq_test_ctx)
+    await arq_tasks.reconcile_stuck_classification(arq_test_ctx)
+
+    queued = await arq_test_ctx["redis"].queued_jobs(queue_name="default_queue")
+    restarts = [(job.function, job.args) for job in queued if project_id in job.args]
+    assert restarts == (
+        [("classify_project_images", (project_id,))] if restarted else []
+    )
+
+
+@pytest.mark.asyncio
+async def test_reconcile_restarts_a_restart_that_also_died(
+    db, auth_user, create_test_project, arq_test_ctx
+):
+    project_id = create_test_project
+    now = datetime.now(timezone.utc)
+    image_id = await _insert_image(
+        db,
+        project_id=project_id,
+        uploaded_by=auth_user.id,
+        status="classifying",
+        classified_at=now - timedelta(hours=20),
+    )
+    await arq_tasks.reconcile_stuck_classification(arq_test_ctx)
+
+    # The restarted job claimed the image again, then died as well
+    async with db.cursor() as cur:
+        await cur.execute(
+            "UPDATE project_images SET classified_at = %s WHERE id = %s",
+            (now - timedelta(hours=7), image_id),
+        )
+    await db.commit()
+    await arq_tasks.reconcile_stuck_classification(arq_test_ctx)
+
+    queued = await arq_test_ctx["redis"].queued_jobs(queue_name="default_queue")
+    assert len([job for job in queued if project_id in job.args]) == 2

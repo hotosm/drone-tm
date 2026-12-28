@@ -87,6 +87,7 @@ _MIN_GPS_RATIO = 0.8
 _MAX_DEPTH_FROM_PREFIX = 3
 _LIST_PAGE_SIZE = 1000
 _FETCH_CONCURRENCY = 8
+CLASSIFICATION_STUCK_HOURS = 6
 
 
 async def startup(ctx: dict[Any, Any]) -> None:
@@ -1157,6 +1158,59 @@ async def reconcile_pending_transfers(
     return totals
 
 
+async def reconcile_stuck_classification(
+    ctx: dict[Any, Any],
+    **_kwargs: Any,
+) -> dict[str, Any]:
+    """Restart classification jobs that died mid-run (deploy/restart/OOM).
+
+    A live job stamps classified_at on every image it finishes, so a project is
+    only stuck if nothing in it was stamped for CLASSIFICATION_STUCK_HOURS.
+    """
+    job_id = ctx.get("job_id", "unknown")
+    db_pool = ctx.get("db_pool")
+    redis: ArqRedis = ctx.get("redis")
+    if not db_pool or not redis:
+        log.warning(
+            f"reconcile_stuck_classification ({job_id}): no db_pool/redis; skipping"
+        )
+        return {"projects": 0}
+
+    async with db_pool.connection() as db, db.cursor() as cur:
+        await cur.execute(
+            """
+            SELECT stuck.project_id, MAX(stuck.classified_at)
+            FROM project_images stuck
+            WHERE stuck.status = 'classifying'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM project_images recent
+                  WHERE recent.project_id = stuck.project_id
+                    AND recent.classified_at
+                        > NOW() - make_interval(hours => %(hours)s)
+              )
+            GROUP BY stuck.project_id
+            """,
+            {"hours": CLASSIFICATION_STUCK_HOURS},
+        )
+        projects = await cur.fetchall()
+
+    for project_id, claimed_at in projects:
+        await redis.enqueue_job(
+            "classify_project_images",
+            str(project_id),
+            _queue_name="default_queue",
+            # ARQ blocks the ID of a killed job for a day, so use one per claim
+            _job_id=f"reconcile-classification:{project_id}:{claimed_at}",
+        )
+
+    log.info(
+        f"reconcile_stuck_classification ({job_id}): restarted "
+        f"{len(projects)} project(s)"
+    )
+    return {"projects": len(projects)}
+
+
 def _retry_on_partial_cleanup(result: dict[str, Any]) -> None:
     """Rerun the job (up to max_tries) for images whose storage delete failed.
 
@@ -2156,14 +2210,17 @@ class WorkerSettings:
         reconcile_inflight_odm_tasks,
         reconcile_odm_by_uuid,
         reconcile_pending_transfers,
+        reconcile_stuck_classification,
     ]
 
     # Backstop reconcile every 30 min (webhook and page-open do the fast path).
     # Plus a nightly sweep that resumes imagery transfers stalled by a
     # deploy/restart mid-move (runs at 03:00 UTC, off-peak).
+    # Stuck classification is checked on startup, then hourly.
     cron_jobs: ClassVar[list] = [
         cron(reconcile_inflight_odm_tasks, minute={0, 30}, run_at_startup=False),
         cron(reconcile_pending_transfers, hour=3, minute=0, run_at_startup=False),
+        cron(reconcile_stuck_classification, minute=15, run_at_startup=True),
     ]
 
     queue_name = "default_queue"
