@@ -164,12 +164,13 @@ def inject(kp, tp, threshold):
             slope = rise / run
         max_agl_difference = 0
         injection_point = None
-        points_to_traverse = segment[1]["index"] - segment[0]["index"]
+        segment_start = segment[0]["index"] - kp[0]
+        segment_end = segment[1]["index"] - kp[0]
 
         # pointsinfo = []
         # pointsinfo.append([segment[0]['index'],fp,fp.z,fp.z,0,0,'first'])
 
-        for i in range(1, points_to_traverse):
+        for i in range(segment_start + 1, segment_end):
             pt = tp[i]["geometry"]
             z = round(pt.z, 2)
             ptrun = round(distance(fp, pt), 2)
