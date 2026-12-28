@@ -578,6 +578,54 @@ async def delete_invalid_images(
     }
 
 
+@router.delete("/{project_id}/tasks/{task_id}/imagery/", tags=["Image Classification"])
+async def delete_task_imagery(
+    task_id: UUID,
+    db: Annotated[Connection, Depends(database.get_db)],
+    user: Annotated[AuthUser, Depends(login_required)],
+    project: Annotated[
+        project_schemas.DbProject,
+        Depends(
+            check_permissions(
+                IsSuperUser() | IsProjectCreator(),
+                get_obj=project_deps.get_project_by_id,
+            )
+        ),
+    ],
+):
+    """Delete all imagery and ODM outputs for a task and reset it.
+
+    Restricted to the project creator and superusers. The task returns to
+    FULLY_FLOWN so imagery can be uploaded again from scratch. Deletion is
+    not blocked while processing is running; cancelling the ScaleODM job
+    itself is a follow-up.
+    """
+    try:
+        return await ImageClassifier.delete_task_imagery(
+            db,
+            project.id,
+            task_id,
+            actor_user_id=user.id,
+            actor_name=user.name,
+        )
+    except ValueError as e:
+        raise HTTPException(
+            status_code=HTTPStatus.NOT_FOUND,
+            detail=str(e),
+        )
+    except RuntimeError as e:
+        raise HTTPException(
+            status_code=HTTPStatus.CONFLICT,
+            detail=str(e),
+        )
+    except Exception as e:
+        log.error(f"Failed to delete task imagery: {e}")
+        raise HTTPException(
+            status_code=HTTPStatus.BAD_REQUEST,
+            detail=f"Failed to delete task imagery: {e}",
+        )
+
+
 # ─── Project-level (task-centric) endpoints ──────────────────────────────────
 
 

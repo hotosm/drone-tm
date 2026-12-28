@@ -10,7 +10,7 @@ from typing import Any, Literal
 import cv2
 import numpy as np
 from app.config import settings
-from app.db.enums import ImageStatus, is_thermal
+from app.db.enums import ImageStatus, State, is_thermal
 from app.images.exif_values import (
     drone_metadata,
     resolve_gimbal_pitch,
@@ -22,6 +22,7 @@ from app.images.solar_position import (
 )
 from app.s3 import (
     delete_objects,
+    delete_objects_by_prefix,
     get_obj_from_bucket,
     maybe_presign_s3_key,
     move_file_within_bucket,
@@ -1578,6 +1579,87 @@ class ImageClassifier:
             "deleted_count": deleted_count,
             "deleted_s3_count": deleted_s3_count,
             "failed_count": failed_count,
+        }
+
+    @staticmethod
+    async def delete_task_imagery(db, project_id, task_id, actor_user_id, actor_name):
+        """Delete task imagery/ODM outputs; reset to FULLY_FLOWN.
+
+        Not blocked while processing (job then fails; ScaleODM cancel is
+        follow-up). On storage failure nothing is reset, caller may retry.
+        """
+        params = {"task_id": str(task_id), "project_id": str(project_id)}
+        async with db.cursor(row_factory=dict_row) as cur:
+            await cur.execute(
+                "SELECT 1 FROM tasks WHERE id=%(task_id)s AND project_id=%(project_id)s",
+                params,
+            )
+            if not await cur.fetchone():
+                raise ValueError(f"Task {task_id} not found in project {project_id}")
+            await cur.execute(
+                "SELECT state FROM task_events WHERE project_id=%(project_id)s "
+                "AND task_id=%(task_id)s ORDER BY created_at DESC LIMIT 1",
+                params,
+            )
+            latest = await cur.fetchone()
+            # Duplicate rows of this task's images go too, or dedup would
+            # flag the same photos when uploaded again.
+            await cur.execute(
+                "SELECT id, s3_key, thumbnail_url, status FROM project_images "
+                "WHERE project_id=%(project_id)s AND (task_id=%(task_id)s OR "
+                "(status=%(duplicate)s AND hash_md5 IN (SELECT hash_md5 FROM "
+                "project_images WHERE project_id=%(project_id)s AND "
+                "task_id=%(task_id)s)))",
+                {**params, "duplicate": ImageStatus.DUPLICATE.value},
+            )
+            rows = await cur.fetchall()
+        deleted, failed, deleted_s3 = await ImageClassifier._delete_images(db, rows)
+        if failed:
+            raise RuntimeError(
+                f"Storage delete failed for {failed} image(s); not reset"
+            )
+        prefix = f"projects/{project_id}/{task_id}/"
+        odm = await run_in_threadpool(
+            delete_objects_by_prefix, settings.S3_BUCKET_NAME, prefix + "odm/"
+        )
+        # Sweep processing copies left in the task folder without a row.
+        await run_in_threadpool(
+            delete_objects_by_prefix, settings.S3_BUCKET_NAME, prefix + "images/"
+        )
+        if await run_in_threadpool(
+            delete_objects, settings.S3_BUCKET_NAME, [prefix + "odm_import.zip"]
+        ):
+            raise RuntimeError("ODM import delete failed; not reset")
+        prev = latest["state"] if latest else None
+        async with db.cursor() as cur:
+            await cur.execute(
+                "UPDATE tasks SET total_image_uploaded=0, assets_url=NULL, "
+                "odm_task_uuid=NULL, odm_endpoint_used=NULL "
+                "WHERE id=%(task_id)s AND project_id=%(project_id)s",
+                params,
+            )
+            if prev != State.FULLY_FLOWN.name:
+                await cur.execute(
+                    "INSERT INTO task_events (event_id, project_id, task_id, user_id, state, comment, updated_at, created_at) "
+                    "VALUES (gen_random_uuid(), %(project_id)s, %(task_id)s, %(user_id)s, %(state)s, %(comment)s, now(), now())",
+                    {
+                        **params,
+                        "user_id": str(actor_user_id),
+                        "state": State.FULLY_FLOWN.name,
+                        "comment": f"Imagery/ODM deleted by {actor_name}; reset to FULLY_FLOWN.",
+                    },
+                )
+        await db.commit()
+        return {
+            "message": "Task imagery deleted successfully",
+            "project_id": str(project_id),
+            "task_id": str(task_id),
+            "deleted_count": deleted,
+            "deleted_s3_count": deleted_s3,
+            "deleted_odm_count": odm,
+            "failed_count": 0,
+            "previous_state": prev,
+            "state": State.FULLY_FLOWN.name,
         }
 
     @staticmethod
